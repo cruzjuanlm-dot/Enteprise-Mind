@@ -7,32 +7,32 @@
 
 begin;
 
-insert into public.person_roles (id, name, summary) values
+insert into flux.person_roles (id, name, summary) values
   ('person-role.calibration-owner', 'Calibration owner', 'Owns the calibration check on the bench.'),
   ('person-role.studio-lead', 'Studio lead', 'Opens released curves for a teaching studio.'),
   ('person-role.catalog-editor', 'Catalog editor', 'Owns governed units in the catalog.')
 on conflict (id) do nothing;
 
-insert into public.systems (id, name, summary, kind, status) values
+insert into flux.systems (id, name, summary, kind, status) values
   ('system.kiln-ledger', 'Kiln Ledger', 'Bench log of firing curves for the Kilnwatch instrument.', 'product', 'active'),
   ('system.studio-portal', 'Studio Portal', 'Studio view of the curves a teaching studio is allowed to see.', 'product', 'active'),
   ('system.glaze-notebook', 'Glaze Notebook', 'Proposed notebook for glaze recipes. Not connected to Kilnwatch curves.', 'product', 'proposed')
 on conflict (id) do nothing;
 
-insert into public.entity_projects (id, name, summary, status) values
+insert into flux.entity_projects (id, name, summary, status) values
   ('project.kilnwatch', 'Kilnwatch teaching release', 'Teaching release of the Kilnwatch instrument software.', 'active')
 on conflict (id) do nothing;
 
-insert into public.environments (id, name, summary, system_id, stage) values
+insert into flux.environments (id, name, summary, system_id, stage) values
   ('environment.kiln-ledger-bench', 'Kiln Ledger bench', 'Bench where Kiln Ledger is exercised before a teaching day.', 'system.kiln-ledger', 'bench'),
   ('environment.studio-portal-demo', 'Studio Portal demo', 'Demo studio used to read a released curve.', 'system.studio-portal', 'studio')
 on conflict (id) do nothing;
 
-insert into public.data_sources (id, name, summary, system_id, source_kind) values
+insert into flux.data_sources (id, name, summary, system_id, source_kind) values
   ('data-source.firing-curves', 'Firing curves', 'Reduced firing curves. No recordings.', 'system.kiln-ledger', 'table')
 on conflict (id) do nothing;
 
-insert into public.table_schemas (id, name, summary, data_source_id, columns) values
+insert into flux.table_schemas (id, name, summary, data_source_id, columns) values
   (
     'table-schema.firing-curve',
     'Firing curve table',
@@ -47,7 +47,7 @@ insert into public.table_schemas (id, name, summary, data_source_id, columns) va
   )
 on conflict (id) do nothing;
 
-insert into public.integrations (id, name, summary, from_system_id, to_system_id, status) values
+insert into flux.integrations (id, name, summary, from_system_id, to_system_id, status) values
   (
     'integration.ledger-to-portal',
     'Ledger to portal',
@@ -58,11 +58,11 @@ insert into public.integrations (id, name, summary, from_system_id, to_system_id
   )
 on conflict (id) do nothing;
 
-insert into public.workflows (id, name, summary, project_id) values
+insert into flux.workflows (id, name, summary, project_id) values
   ('workflow.calibration-check', 'Calibration check', 'Check the bench before a curve is released.', 'project.kilnwatch')
 on conflict (id) do nothing;
 
-insert into public.requirements (id, name, summary, project_id, statement) values
+insert into flux.requirements (id, name, summary, project_id, statement) values
   (
     'requirement.studio-sees-own-curve',
     'Studio sees its own curve',
@@ -72,7 +72,7 @@ insert into public.requirements (id, name, summary, project_id, statement) value
   )
 on conflict (id) do nothing;
 
-insert into public.use_cases (id, name, summary, system_id, actor_role_id) values
+insert into flux.use_cases (id, name, summary, system_id, actor_role_id) values
   (
     'use-case.instructor-opens-curve',
     'Instructor opens a curve',
@@ -82,7 +82,7 @@ insert into public.use_cases (id, name, summary, system_id, actor_role_id) value
   )
 on conflict (id) do nothing;
 
-insert into public.test_cases (id, name, summary, requirement_id, expected) values
+insert into flux.test_cases (id, name, summary, requirement_id, expected) values
   (
     'test-case.curve-stays-in-studio',
     'Curve stays in the studio',
@@ -92,7 +92,7 @@ insert into public.test_cases (id, name, summary, requirement_id, expected) valu
   )
 on conflict (id) do nothing;
 
-insert into public.milestones (id, name, summary, project_id, target_on, status) values
+insert into flux.milestones (id, name, summary, project_id, target_on, status) values
   (
     'milestone.bench-demo',
     'Bench demo',
@@ -103,7 +103,7 @@ insert into public.milestones (id, name, summary, project_id, target_on, status)
   )
 on conflict (id) do nothing;
 
-insert into public.decisions (id, name, summary, project_id, state) values
+insert into flux.decisions (id, name, summary, project_id, state) values
   (
     'decision.no-recordings',
     'No firing recordings',
@@ -120,7 +120,7 @@ insert into public.decisions (id, name, summary, project_id, state) values
   )
 on conflict (id) do nothing;
 
-insert into public.action_items (id, name, summary, project_id, owner_role_id, state) values
+insert into flux.action_items (id, name, summary, project_id, owner_role_id, state) values
   (
     'action-item.publish-bench-checklist',
     'Publish the bench checklist',
@@ -139,7 +139,7 @@ insert into public.action_items (id, name, summary, project_id, owner_role_id, s
   )
 on conflict (id) do nothing;
 
-insert into public.entity_relationships (id, relationship_type, from_type, from_id, to_type, to_id) values
+insert into flux.entity_relationships (id, relationship_type, from_type, from_id, to_type, to_id) values
   ('rel.hosts.kiln-ledger-bench', 'hosts', 'system', 'system.kiln-ledger', 'environment', 'environment.kiln-ledger-bench'),
   ('rel.hosts.studio-portal-demo', 'hosts', 'system', 'system.studio-portal', 'environment', 'environment.studio-portal-demo'),
   ('rel.exposes.firing-curves', 'exposes', 'system', 'system.kiln-ledger', 'data_source', 'data-source.firing-curves'),
@@ -161,7 +161,7 @@ insert into public.entity_relationships (id, relationship_type, from_type, from_
   ('rel.follows.note-portal-handoff', 'follows', 'action_item', 'action-item.note-portal-handoff', 'decision', 'decision.ship-curve-sheet-without-audio')
 on conflict (id) do nothing;
 
-insert into public.unit_refs (id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path, commit_sha, supersedes) values
+insert into flux.unit_refs (id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path, commit_sha, supersedes) values
   ('kilnwatch-seed-ARC-001', 'ARC', 'project', 'project.kilnwatch', 'source.seed', 'Kiln Ledger and Studio Portal stay separate', 1, 'accepted', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-ARC-001.md', null, null),
   ('kilnwatch-seed-DS-001', 'DS', 'project', 'project.kilnwatch', 'source.seed', 'Studio firing sheet', 1, 'accepted', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DS-001.md', null, null),
   ('kilnwatch-handoff-BR-001', 'BR', 'project', 'project.kilnwatch', 'source.handoff', 'Bench handoff for the calibration check', 1, 'accepted', 'person-role.studio-lead', 'projects/kilnwatch/units/kilnwatch-handoff-BR-001.md', null, null),
@@ -169,7 +169,7 @@ insert into public.unit_refs (id, unit_type, scope, project_id, source_id, title
   ('kilnwatch-seed-WF-001', 'WF', 'project', 'project.kilnwatch', 'source.seed', 'Calibration check procedure', 1, 'accepted', 'person-role.calibration-owner', 'projects/kilnwatch/units/kilnwatch-seed-WF-001.md', null, null)
 on conflict (id) do nothing;
 
-insert into public.unit_ref_entities (unit_id, entity_id) values
+insert into flux.unit_ref_entities (unit_id, entity_id) values
   ('kilnwatch-seed-ARC-001', 'system.kiln-ledger'),
   ('kilnwatch-seed-ARC-001', 'system.studio-portal'),
   ('kilnwatch-seed-ARC-001', 'system.glaze-notebook'),

@@ -59,3 +59,7 @@ export function dataMode(): DataMode {
 
 export const LOCAL_COOKIE = "em_local_user";
 export const PAYLOAD_LIMIT = 500_000;
+
+// Flux tables live in their own Postgres schema so the app can share a
+// Supabase project with other apps. PostgREST must expose this schema.
+export const FLUX_DB_SCHEMA = "flux";

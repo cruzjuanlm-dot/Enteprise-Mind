@@ -1,14 +1,14 @@
 -- Projection columns for company-scoped units.
 -- Run after 20261125120000_admin_tokens.sql on a database that already has unit_refs.
 -- Renames repo_path to unit_path and adds domain. Does not edit earlier migrations.
--- Does not drop transcripts or public.transcripts.
+-- Does not drop transcripts or flux.transcripts.
 
-alter table public.unit_refs rename column repo_path to unit_path;
+alter table flux.unit_refs rename column repo_path to unit_path;
 
-comment on column public.unit_refs.unit_path is
+comment on column flux.unit_refs.unit_path is
   'Path of the unit markdown file. The file stays put when scope becomes company.';
 
-alter table public.unit_refs
+alter table flux.unit_refs
   add column domain text,
   add column sub_type text,
   add column meeting text,
@@ -16,7 +16,7 @@ alter table public.unit_refs
   add column systems_touched text[] not null default '{}',
   add column acceptance_criteria text;
 
-alter table public.unit_refs
+alter table flux.unit_refs
   add constraint unit_refs_domain_check check (
     domain is null or domain in ('market', 'acquire', 'deliver', 'retain', 'enable', 'govern')
   ),
@@ -33,10 +33,10 @@ alter table public.unit_refs
     sub_type is null or btrim(sub_type) <> ''
   );
 
-comment on column public.unit_refs.domain is
+comment on column flux.unit_refs.domain is
   'Value-stream route for a company-scoped unit. Null while scope is project. The file does not move.';
 
-comment on column public.unit_refs.commit_sha is
+comment on column flux.unit_refs.commit_sha is
   'Commit that last changed the unit file. Null until the pin job records it.';
 
-create index unit_refs_domain_idx on public.unit_refs (domain);
+create index unit_refs_domain_idx on flux.unit_refs (domain);

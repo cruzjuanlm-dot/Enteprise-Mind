@@ -5,7 +5,7 @@
 
 begin;
 
-insert into public.meetings (
+insert into flux.meetings (
   id, title, project_id, calendar_event_id, decision_id, starts_at
 ) values (
   'meeting.kilnwatch-release-standup',
@@ -17,14 +17,14 @@ insert into public.meetings (
 )
 on conflict (id) do nothing;
 
-update public.action_items
+update flux.action_items
 set meeting_id = 'meeting.kilnwatch-release-standup'
 where id in (
   'action-item.publish-bench-checklist',
   'action-item.note-portal-handoff'
 );
 
-insert into public.meeting_artifacts (
+insert into flux.meeting_artifacts (
   id,
   meeting_id,
   bot_id,

@@ -25,7 +25,7 @@ test("admin migration seeds Hearthline tokens as hashes and hides the hash", { t
   assert.equal(hashToken(REVOKED_FIXTURE_TOKEN, FIXTURE_PEPPER), SEEDED_TOKEN_HASHES.revoked);
 
   const tokens = await db.query<{ id: string; token_hash: string; revoked_at: string | null; prefix: string }>(
-    "select id, token_hash, revoked_at, prefix from public.api_tokens order by id",
+    "select id, token_hash, revoked_at, prefix from flux.api_tokens order by id",
   );
   assert.equal(tokens.rows.length, 2);
   assert.equal(tokens.rows[0]?.id, "token.hearthline-active");
@@ -38,44 +38,44 @@ test("admin migration seeds Hearthline tokens as hashes and hides the hash", { t
   assert.equal(dumped.includes(ACTIVE_FIXTURE_TOKEN), false);
   assert.equal(dumped.includes(REVOKED_FIXTURE_TOKEN), false);
 
-  const workspace = await db.query<{ name: string }>("select name from public.workspaces");
+  const workspace = await db.query<{ name: string }>("select name from flux.workspaces");
   assert.equal(workspace.rows[0]?.name, "Hearthline Instruments");
-  const admins = await db.query<{ count: number }>("select count(*)::int as count from public.admin_roles");
+  const admins = await db.query<{ count: number }>("select count(*)::int as count from flux.admin_roles");
   assert.equal(admins.rows[0]?.count, 1);
 
   const hashPrivilege = await db.query<{ ok: boolean }>(
-    "select has_column_privilege('authenticated', 'public.api_tokens', 'token_hash', 'SELECT') as ok",
+    "select has_column_privilege('authenticated', 'flux.api_tokens', 'token_hash', 'SELECT') as ok",
   );
   const last4Privilege = await db.query<{ ok: boolean }>(
-    "select has_column_privilege('authenticated', 'public.api_tokens', 'last4', 'SELECT') as ok",
+    "select has_column_privilege('authenticated', 'flux.api_tokens', 'last4', 'SELECT') as ok",
   );
   const anonPrivilege = await db.query<{ ok: boolean }>(
-    "select has_column_privilege('anon', 'public.api_tokens', 'last4', 'SELECT') as ok",
+    "select has_column_privilege('anon', 'flux.api_tokens', 'last4', 'SELECT') as ok",
   );
   assert.equal(hashPrivilege.rows[0]?.ok, false);
   assert.equal(last4Privilege.rows[0]?.ok, true);
   assert.equal(anonPrivilege.rows[0]?.ok, false);
 
   await asRole(db, "subscriber.hearthline-admin", async () => {
-    const own = await db.query<{ id: string }>("select id from public.api_tokens order by id");
+    const own = await db.query<{ id: string }>("select id from flux.api_tokens order by id");
     assert.deepEqual(
       own.rows.map((row) => row.id),
       ["token.hearthline-active", "token.hearthline-revoked"],
     );
-    await assert.rejects(() => db.query("select token_hash from public.api_tokens"));
+    await assert.rejects(() => db.query("select token_hash from flux.api_tokens"));
   });
   await asRole(db, "subscriber.hearthline-editor", async () => {
-    const own = await db.query<{ count: number }>("select count(*)::int as count from public.api_tokens");
+    const own = await db.query<{ count: number }>("select count(*)::int as count from flux.api_tokens");
     assert.equal(own.rows[0]?.count, 0);
   });
   await db.exec("begin");
   await db.exec("set local role anon");
-  await assert.rejects(() => db.query("select id from public.api_tokens"));
+  await assert.rejects(() => db.query("select id from flux.api_tokens"));
   await db.exec("rollback");
   await db.exec("begin");
   await db.exec("set local role authenticated");
   await db.exec("select set_config('request.jwt.claim.sub', 'subscriber.hearthline-admin', true)");
-  await assert.rejects(() => db.query("select id from public.audit_log"));
+  await assert.rejects(() => db.query("select id from flux.audit_log"));
   await db.exec("rollback");
   await db.close();
 });

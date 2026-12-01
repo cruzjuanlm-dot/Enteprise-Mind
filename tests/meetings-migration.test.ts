@@ -19,7 +19,7 @@ test("meeting seed stores one standup, two action items, and one decision", { ti
   await db.exec(seedMeetings);
 
   const meeting = await db.query<{ title: string; calendar_event_id: string | null; decision_id: string }>(
-    "select title, calendar_event_id, decision_id from public.meetings",
+    "select title, calendar_event_id, decision_id from flux.meetings",
   );
   assert.equal(meeting.rows.length, 1);
   assert.equal(meeting.rows[0]?.title, "Kilnwatch release standup");
@@ -27,24 +27,24 @@ test("meeting seed stores one standup, two action items, and one decision", { ti
   assert.equal(meeting.rows[0]?.decision_id, "decision.ship-curve-sheet-without-audio");
 
   const actions = await db.query<{ count: number }>(
-    "select count(*)::int as count from public.action_items where meeting_id = 'meeting.kilnwatch-release-standup'",
+    "select count(*)::int as count from flux.action_items where meeting_id = 'meeting.kilnwatch-release-standup'",
   );
   const decision = await db.query<{ count: number }>(
-    "select count(*)::int as count from public.decisions where id = 'decision.ship-curve-sheet-without-audio'",
+    "select count(*)::int as count from flux.decisions where id = 'decision.ship-curve-sheet-without-audio'",
   );
   assert.equal(actions.rows[0]?.count, 2);
   assert.equal(decision.rows[0]?.count, 1);
 
   const columns = await db.query<{ column_name: string }>(
     `select column_name from information_schema.columns
-     where table_schema = 'public' and table_name = 'meeting_artifacts'`,
+     where table_schema = 'flux' and table_name = 'meeting_artifacts'`,
   );
   const names = columns.rows.map((row) => row.column_name);
   for (const banned of ["transcript", "body", "text", "words", "payload", "raw", "download_url", "content"]) {
     assert.equal(names.includes(banned), false, banned);
   }
   const artifact = await db.query<{ segment_count: number; speakers: string[] }>(
-    "select segment_count, speakers from public.meeting_artifacts",
+    "select segment_count, speakers from flux.meeting_artifacts",
   );
   assert.equal(artifact.rows[0]?.segment_count, 4);
   assert.equal(JSON.stringify(artifact.rows).includes("Feld"), false);
@@ -59,7 +59,7 @@ test("meeting tables are select-only when anon and authenticated exist", { timeo
   await db.exec(meetingsSql);
   const policies = await db.query<{ tablename: string; cmd: string }>(
     `select tablename, cmd from pg_policies
-     where schemaname = 'public' and tablename in ('meetings', 'bots', 'meeting_artifacts', 'action_items')`,
+     where schemaname = 'flux' and tablename in ('meetings', 'bots', 'meeting_artifacts', 'action_items')`,
   );
   for (const table of ["meetings", "bots", "meeting_artifacts", "action_items"]) {
     const rows = policies.rows.filter((row) => row.tablename === table);
