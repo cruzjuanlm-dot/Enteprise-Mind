@@ -7,8 +7,16 @@ import { recallStoreForEnv } from "@/lib/recall/store";
 import { createServiceClient } from "@/lib/supabase";
 import { seededSubscribers, seededTokens } from "@/lib/tokens/memory-store";
 import { tokenStoreForEnv } from "@/lib/tokens/runtime";
+import { TOKEN_SCOPES } from "@/lib/tokens/scopes";
 import { toTokenMetadata, type SubscriberRecord, type TokenMetadata, type WorkspaceRecord } from "@/lib/tokens/store";
 import type { SubscriptionRow } from "@/lib/admin/view";
+
+const ISSUE_ERRORS: Record<string, string> = {
+  invalid_request: "Choose a Hearthline subscriber and at least one scope.",
+  not_found: "That subscriber is not in the Hearthline workspace.",
+  missing_token_pepper: "The token pepper is unset, so a token cannot be issued.",
+  token_store_failed: "The token could not be stored.",
+};
 
 export const dynamic = "force-dynamic";
 
@@ -90,7 +98,8 @@ export default async function AdminPage({
         <BotList rows={view.bots} />
       </Section>
       <Section title="API and MCP tokens">
-        <TokenList rows={view.tokens} />
+        <IssueTokenForm subscribers={view.subscribers} error={params.error} />
+        <TokenList rows={view.tokens} subscribers={view.subscribers} />
       </Section>
     </main>
   );
@@ -259,13 +268,58 @@ function BotList({ rows }: { rows: AdminBotRow[] }) {
   );
 }
 
-function TokenList({ rows }: { rows: TokenMetadata[] }) {
+function IssueTokenForm({ subscribers, error }: { subscribers: SubscriberRecord[]; error?: string }) {
+  const message = error ? ISSUE_ERRORS[error] : undefined;
+  if (subscribers.length === 0) {
+    return <p className="mb-4 text-sm">No Hearthline subscribers are available, so a token cannot be issued.</p>;
+  }
+  return (
+    <form className="mb-4 grid gap-3 border-b border-[var(--border-subtle)] pb-4" action="/api/admin/tokens" method="post" autoComplete="off">
+      <p className="text-sm text-[var(--text-muted)]">
+        Issue a scoped MCP token for one Hearthline subscriber. The plaintext is shown once. The server stores an HMAC-SHA256 hash, the prefix, and the last four characters.
+      </p>
+      {message ? <p className="text-sm text-[var(--danger-ink)]">{message}</p> : null}
+      <label className="field">
+        <span>Subscriber</span>
+        <select name="subscriberId" required defaultValue={subscribers[0]?.id}>
+          {subscribers.map((person) => (
+            <option key={person.id} value={person.id}>
+              {person.displayName}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Label</span>
+        <input name="label" maxLength={80} placeholder="Kilnwatch reader" />
+      </label>
+      <fieldset className="grid gap-2 text-sm">
+        <legend className="text-[var(--text-muted)]">Scopes</legend>
+        {TOKEN_SCOPES.map((scope) => (
+          <label key={scope} className="flex min-h-11 items-center gap-2">
+            <input className="h-4 w-4" type="checkbox" name="scopes" value={scope} />
+            <span>{scope}</span>
+          </label>
+        ))}
+      </fieldset>
+      <label className="field">
+        <span>Expiry</span>
+        <input name="expiresAt" type="date" />
+      </label>
+      <button className="btn w-fit" type="submit">
+        Issue token
+      </button>
+    </form>
+  );
+}
+
+function TokenList({ rows, subscribers }: { rows: TokenMetadata[]; subscribers: SubscriberRecord[] }) {
   return (
     <>
       <ul className="grid gap-3 text-sm md:hidden">
         {rows.map((row) => (
           <li key={row.id} className="border-t border-[var(--line)] pt-2 first:border-t-0 first:pt-0">
-            <TokenFacts row={row} />
+            <TokenFacts row={row} owner={ownerName(row.subscriberId, subscribers)} />
           </li>
         ))}
       </ul>
@@ -274,6 +328,7 @@ function TokenList({ rows }: { rows: TokenMetadata[] }) {
           <thead>
             <tr className="text-[var(--muted)]">
               <th className="py-1 pr-3 font-medium">Token</th>
+              <th className="py-1 pr-3 font-medium">Owner</th>
               <th className="py-1 pr-3 font-medium">Scopes</th>
               <th className="py-1 pr-3 font-medium">Created</th>
               <th className="py-1 pr-3 font-medium">Last used</th>
@@ -288,6 +343,7 @@ function TokenList({ rows }: { rows: TokenMetadata[] }) {
                   {row.prefix}…{row.last4}
                   <div className="text-[var(--muted)]">{row.label}</div>
                 </td>
+                <td className="py-2 pr-3">{ownerName(row.subscriberId, subscribers)}</td>
                 <td className="py-2 pr-3">{row.scopes.join(", ")}</td>
                 <td className="py-2 pr-3">{shortDate(row.createdAt)}</td>
                 <td className="py-2 pr-3">{row.lastUsedAt ? shortDate(row.lastUsedAt) : "—"}</td>
@@ -313,12 +369,17 @@ function TokenList({ rows }: { rows: TokenMetadata[] }) {
   );
 }
 
-function TokenFacts({ row }: { row: TokenMetadata }) {
+function ownerName(subscriberId: string, subscribers: SubscriberRecord[]): string {
+  return subscribers.find((person) => person.id === subscriberId)?.displayName ?? subscriberId;
+}
+
+function TokenFacts({ row, owner }: { row: TokenMetadata; owner: string }) {
   return (
     <div className="grid gap-1">
       <div className="font-medium">
         {row.prefix}…{row.last4}
       </div>
+      <div>{owner}</div>
       <div>{row.label}</div>
       <div className="break-words">{row.scopes.join(", ")}</div>
       <div className="text-[var(--muted)]">
@@ -353,7 +414,7 @@ async function DemoAdmin() {
           <h1>Admin</h1>
           <p className="lede">
             Demo fixture for Hearthline Instruments. The admin secret is unset, so this is not the live gate. Token
-            hashes are not shown. Creating a live token still needs the pepper and a signed-in subscriber.
+            hashes are not shown. Issuing a token needs the admin secret and the token pepper. This list does not issue one.
           </p>
         </div>
       </header>

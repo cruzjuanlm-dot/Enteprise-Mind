@@ -20,13 +20,37 @@ export type BearerContext = {
 };
 
 /**
+ * Verifies the bearer credential on the remote MCP endpoint.
+ * The plaintext is hashed with FLUX_TOKEN_PEPPER and compared to the stored
+ * HMAC. Unknown, revoked, and expired tokens are rejected. Tool scope checks
+ * stay with the MCP handler.
+ */
+export function verifyMcpBearer(
+  request: Request,
+  options: {
+    env: NodeJS.ProcessEnv;
+    store: TokenStore;
+    now: number;
+    rateLimit?: RateLimiter;
+  },
+): Promise<BearerContext> {
+  return authenticateBearer(request, {
+    env: options.env,
+    store: options.store,
+    now: options.now,
+    rateLimit: options.rateLimit,
+    requireSubscription: true,
+  });
+}
+
+/**
  * Bearer middleware for subscriber API tokens.
  *
  * FLUX_BOTS_AUTH_SECRET remains the internal credential for POST /api/bots.
  * It is one shared secret, not a subscriber token, and it has no scopes.
  * A personal token (prefix flux_) is accepted on that route only when it
  * includes meetings:write. Both paths still require FLUX_SUBSCRIPTION_ACTIVE.
- * Personal tokens are also the credential for /api/mcp.
+ * The MCP endpoint uses verifyMcpBearer, which calls this helper.
  */
 export async function authenticateBearer(
   request: Request,

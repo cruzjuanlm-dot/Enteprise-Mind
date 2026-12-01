@@ -77,6 +77,36 @@ test("admin migration seeds Hearthline tokens as hashes and hides the hash", { t
   await db.exec("select set_config('request.jwt.claim.sub', 'subscriber.hearthline-admin', true)");
   await assert.rejects(() => db.query("select id from flux.audit_log"));
   await db.exec("rollback");
+
+  await db.exec(`
+    insert into flux.audit_log (id, actor_subscriber_id, action, target, detail)
+    values (
+      'audit.admin-issue',
+      'subscriber.hearthline-admin',
+      'token.create',
+      'token.admin-issue',
+      '{"prefix":"flux_","last4":"abcd","scopes":["units:read"],"subscriberId":"subscriber.hearthline-editor","via":"admin"}'::jsonb
+    )
+  `);
+  const issued = await db.query<{ via: string; subscriber_id: string }>(
+    "select detail->>'via' as via, detail->>'subscriberId' as subscriber_id from flux.audit_log where id = 'audit.admin-issue'",
+  );
+  assert.equal(issued.rows[0]?.via, "admin");
+  assert.equal(issued.rows[0]?.subscriber_id, "subscriber.hearthline-editor");
+  await assert.rejects(
+    () =>
+      db.exec(`
+        insert into flux.audit_log (id, actor_subscriber_id, action, target, detail)
+        values (
+          'audit.admin-issue-secret',
+          'subscriber.hearthline-admin',
+          'token.create',
+          'token.admin-issue',
+          '{"via":"admin","token_hash":"0000000000000000000000000000000000000000000000000000000000000000"}'::jsonb
+        )
+      `),
+    (error: unknown) => error instanceof Error && error.message.includes("audit_log_detail_secret_check"),
+  );
   await db.close();
 });
 

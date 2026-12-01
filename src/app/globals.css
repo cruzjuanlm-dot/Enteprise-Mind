@@ -359,6 +359,13 @@ input, textarea, select {
 
 input[type="checkbox"] {
   width: 1rem;
+  min-height: 1rem;
+  padding: 0;
+  accent-color: var(--action);
+}
+
+input[type="checkbox"] {
+  width: 1rem;
   height: 1rem;
   min-height: 1rem;
   padding: 0;

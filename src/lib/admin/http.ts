@@ -1,9 +1,10 @@
 import { sameOriginUrl, wantsHtml } from "../http";
 import { isConfiguredSecret } from "../env";
 import { timingSafeEqualText } from "../tokens/crypto";
+import { handleCreateToken } from "../tokens/handlers";
 import { newAuditId } from "../tokens/memory-store";
 import type { TokenStore } from "../tokens/store";
-import { ADMIN_COOKIE, ADMIN_SUBSCRIBER_ID, adminGateDecision, adminSessionValue } from "./gate";
+import { ADMIN_COOKIE, ADMIN_SUBSCRIBER_ID, adminGateDecision, adminSessionValue, type AdminGate } from "./gate";
 
 export async function handleAdminSession(
   request: Request,
@@ -40,6 +41,41 @@ export async function handleAdminSession(
   return Response.json({ ok: true }, { status: 200, headers: { "set-cookie": cookie, "cache-control": "no-store" } });
 }
 
+export async function handleAdminCreate(
+  request: Request,
+  deps: {
+    env: NodeJS.ProcessEnv;
+    store: TokenStore;
+    now: () => number;
+    authorizationHeader: string | null;
+    adminCookie: string | null;
+  },
+): Promise<Response> {
+  const decision = await decideAdmin(deps);
+  if (!decision.ok) return adminError(request, decision.code, decision.status);
+  const source = request.clone();
+  const subscriberId = await readSubscriberId(request);
+  if (!subscriberId) return adminError(request, "invalid_request", 400);
+  const subscriber = await deps.store.getSubscriber(subscriberId);
+  if (!subscriber) return adminError(request, "not_found", 404);
+  const response = await handleCreateToken(source, {
+    env: deps.env,
+    store: deps.store,
+    now: deps.now,
+    subscriber,
+    auditActorId: ADMIN_SUBSCRIBER_ID,
+    auditExtra: { subscriberId: subscriber.id, via: "admin" },
+    successHref: "/admin",
+    defaultLabel: "MCP token",
+  });
+  if (!response.ok && wantsHtml(request)) {
+    const payload = (await response.json().catch(() => null)) as { error?: unknown } | null;
+    const code = typeof payload?.error === "string" ? payload.error : "internal";
+    return redirectTo(request, `/admin?error=${encodeURIComponent(code)}`);
+  }
+  return response;
+}
+
 export async function handleAdminRevoke(
   request: Request,
   deps: {
@@ -50,22 +86,7 @@ export async function handleAdminRevoke(
     adminCookie: string | null;
   },
 ): Promise<Response> {
-  const preliminary = adminGateDecision({
-    env: deps.env,
-    authorizationHeader: null,
-    adminCookie: null,
-    hasAdminRole: true,
-  });
-  if (!preliminary.ok && preliminary.code === "admin_unconfigured") {
-    return Response.json({ error: preliminary.code }, { status: preliminary.status });
-  }
-  const hasAdminRole = await deps.store.hasAdminRole(ADMIN_SUBSCRIBER_ID);
-  const decision = adminGateDecision({
-    env: deps.env,
-    authorizationHeader: deps.authorizationHeader,
-    adminCookie: deps.adminCookie,
-    hasAdminRole,
-  });
+  const decision = await decideAdmin(deps);
   if (!decision.ok) return Response.json({ error: decision.code }, { status: decision.status });
   const id = await readId(request);
   if (!id) return Response.json({ error: "invalid_request" }, { status: 400 });
@@ -103,6 +124,44 @@ async function readSecret(request: Request): Promise<{ secret: string; intent: s
     intent: typeof intent === "string" ? intent : "",
     html,
   };
+}
+
+async function decideAdmin(deps: {
+  env: NodeJS.ProcessEnv;
+  store: TokenStore;
+  authorizationHeader: string | null;
+  adminCookie: string | null;
+}): Promise<AdminGate> {
+  const preliminary = adminGateDecision({
+    env: deps.env,
+    authorizationHeader: null,
+    adminCookie: null,
+    hasAdminRole: true,
+  });
+  if (!preliminary.ok && preliminary.code === "admin_unconfigured") return preliminary;
+  const hasAdminRole = await deps.store.hasAdminRole(ADMIN_SUBSCRIBER_ID);
+  return adminGateDecision({
+    env: deps.env,
+    authorizationHeader: deps.authorizationHeader,
+    adminCookie: deps.adminCookie,
+    hasAdminRole,
+  });
+}
+
+function adminError(request: Request, code: string, status: number): Response {
+  if (wantsHtml(request)) return redirectTo(request, `/admin?error=${encodeURIComponent(code)}`);
+  return Response.json({ error: code }, { status, headers: { "cache-control": "no-store" } });
+}
+
+async function readSubscriberId(request: Request): Promise<string> {
+  const contentType = request.headers.get("content-type") ?? "";
+  if (contentType.includes("application/json")) {
+    const payload = (await request.json().catch(() => null)) as { subscriberId?: unknown } | null;
+    return typeof payload?.subscriberId === "string" ? payload.subscriberId.trim() : "";
+  }
+  const form = await request.formData().catch(() => null);
+  const id = form?.get("subscriberId");
+  return typeof id === "string" ? id.trim() : "";
 }
 
 async function readId(request: Request): Promise<string> {

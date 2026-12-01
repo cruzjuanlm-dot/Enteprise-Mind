@@ -117,7 +117,7 @@ Subscribe the webhook to `bot.joining_call`, `bot.in_waiting_room`, `bot.in_call
 
 ## Admin, tokens, and MCP
 
-`/admin` lists the fictional Hearthline Instruments workspace, its subscribers, the subscription stub, meeting bots, and API token metadata. The page checks `FLUX_ADMIN_SECRET` on the server. If that variable is missing, the page lists nothing. A signed-in pilot user is not enough.
+`/admin` lists the fictional Hearthline Instruments workspace, its subscribers, the subscription stub, meeting bots, and API token metadata. A signed-in admin can issue a scoped MCP token for one of those subscribers. The plaintext is shown once on that response. Revoke stays on the same page. The token remains owned by the chosen subscriber, who can also revoke it at `/tokens`. The page checks `FLUX_ADMIN_SECRET` on the server. If that variable is missing, the page lists nothing and issues nothing. A signed-in pilot user is not enough. Issuing also needs `FLUX_TOKEN_PEPPER`. A missing pepper fails closed.
 
 `supabase/migrations/20261125120000_admin_tokens.sql` comes after the meetings migration. It adds workspaces, subscribers, admin roles, `api_tokens`, and `audit_log`. Apply it locally as the fourth migration, then apply `supabase/seed_admin.sql` after the meeting seed. Do not apply it to a hosted project.
 
@@ -134,7 +134,7 @@ Signed-in Hearthline subscribers create, list, and revoke their own tokens at `/
 
 `FLUX_BOTS_AUTH_SECRET` is still the internal shared secret for `POST /api/bots`. It is not a subscriber token and it has no scopes. Subscriber tokens do not replace it. Both callers still need `FLUX_SUBSCRIPTION_ACTIVE`.
 
-`/api/mcp` is a remote MCP server over Streamable HTTP. It uses the same `flux_` tokens. Read tools do not write. `send_meeting_bot` requires `meetings:write`. Add Flux to an MCP client with a placeholder token:
+`/api/mcp` is a remote MCP server over Streamable HTTP. `verifyMcpBearer` hashes the `flux_` bearer with `FLUX_TOKEN_PEPPER` and compares it to the stored HMAC. Read tools do not write. `send_meeting_bot` requires `meetings:write`. Add Flux to an MCP client with a placeholder token:
 
 ```json
 {
