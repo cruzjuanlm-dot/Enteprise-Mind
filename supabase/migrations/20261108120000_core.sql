@@ -3,13 +3,31 @@
 -- Service role bypasses RLS and is the only writer for ingest and extraction.
 -- Authenticated users read through the policies below and may only accept or reject a proposed unit.
 
+-- Flux lives in its own Postgres schema so it can share a Supabase project
+-- with other apps without colliding with their public tables.
+create schema if not exists flux;
+
+do $flux_schema$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    grant usage on schema flux to anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    grant usage on schema flux to authenticated;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant usage on schema flux to service_role;
+  end if;
+end
+$flux_schema$;
+
 create extension if not exists pgcrypto;
 
-create type public.tenant_role as enum ('admin', 'reviewer', 'approver', 'member');
-create type public.filing_kind as enum ('unassigned', 'project', 'cross_functional', 'non_project');
-create type public.transcript_status as enum ('stored', 'quarantined');
-create type public.job_kind as enum ('ingest', 'extraction', 'execution');
-create type public.job_status as enum (
+create type flux.tenant_role as enum ('admin', 'reviewer', 'approver', 'member');
+create type flux.filing_kind as enum ('unassigned', 'project', 'cross_functional', 'non_project');
+create type flux.transcript_status as enum ('stored', 'quarantined');
+create type flux.job_kind as enum ('ingest', 'extraction', 'execution');
+create type flux.job_status as enum (
   'received',
   'stored',
   'extracting',
@@ -19,7 +37,7 @@ create type public.job_status as enum (
   'rolled_back',
   'failed'
 );
-create type public.unit_type as enum (
+create type flux.unit_type as enum (
   'architecture',
   'design_decision',
   'pending_task',
@@ -27,64 +45,64 @@ create type public.unit_type as enum (
   'open_question',
   'glossary_term'
 );
-create type public.review_state as enum ('proposed', 'accepted', 'edited', 'rejected', 'merged');
-create type public.review_action as enum ('accept', 'reject', 'edit', 'merge');
-create type public.field_presence as enum ('known', 'unknown');
+create type flux.review_state as enum ('proposed', 'accepted', 'edited', 'rejected', 'merged');
+create type flux.review_action as enum ('accept', 'reject', 'edit', 'merge');
+create type flux.field_presence as enum ('known', 'unknown');
 
-create table public.tenants (
+create table flux.tenants (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   slug text not null unique,
   created_at timestamptz not null default now()
 );
 
-create table public.tenant_memberships (
+create table flux.tenant_memberships (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid not null references public.tenants (id) on delete cascade,
+  tenant_id uuid not null references flux.tenants (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
-  role public.tenant_role not null,
+  role flux.tenant_role not null,
   created_at timestamptz not null default now(),
   unique (tenant_id, user_id)
 );
 
-create table public.departments (
+create table flux.departments (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid not null references public.tenants (id) on delete cascade,
+  tenant_id uuid not null references flux.tenants (id) on delete cascade,
   name text not null,
   created_at timestamptz not null default now(),
   unique (tenant_id, name),
   unique (id, tenant_id)
 );
 
-create table public.projects (
+create table flux.projects (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid not null references public.tenants (id) on delete cascade,
+  tenant_id uuid not null references flux.tenants (id) on delete cascade,
   department_id uuid not null,
   name text not null,
   archived_at timestamptz,
   created_at timestamptz not null default now(),
   unique (tenant_id, name),
   unique (id, tenant_id),
-  foreign key (department_id, tenant_id) references public.departments (id, tenant_id) on delete cascade
+  foreign key (department_id, tenant_id) references flux.departments (id, tenant_id) on delete cascade
 );
 
-create table public.project_memberships (
+create table flux.project_memberships (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid not null references public.tenants (id) on delete cascade,
+  tenant_id uuid not null references flux.tenants (id) on delete cascade,
   project_id uuid not null,
   user_id uuid not null references auth.users (id) on delete cascade,
   can_read_transcripts boolean not null default false,
   created_at timestamptz not null default now(),
   unique (project_id, user_id),
-  foreign key (project_id, tenant_id) references public.projects (id, tenant_id) on delete cascade
+  foreign key (project_id, tenant_id) references flux.projects (id, tenant_id) on delete cascade
 );
 
-create table public.transcripts (
+create table flux.transcripts (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid not null references public.tenants (id) on delete cascade,
+  tenant_id uuid not null references flux.tenants (id) on delete cascade,
   project_id uuid,
   department_id uuid,
-  filing_kind public.filing_kind not null default 'unassigned',
+  filing_kind flux.filing_kind not null default 'unassigned',
   source_system text not null,
   source_external_id text,
   title text,
@@ -93,13 +111,13 @@ create table public.transcripts (
   normalized_text text not null,
   payload_storage_path text not null,
   payload_content_type text,
-  status public.transcript_status not null default 'stored',
+  status flux.transcript_status not null default 'stored',
   quarantine_reason text,
   created_by uuid references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
   unique (id, tenant_id),
-  foreign key (project_id, tenant_id) references public.projects (id, tenant_id),
-  foreign key (department_id, tenant_id) references public.departments (id, tenant_id),
+  foreign key (project_id, tenant_id) references flux.projects (id, tenant_id),
+  foreign key (department_id, tenant_id) references flux.departments (id, tenant_id),
   constraint transcripts_filing_check check (
     (filing_kind = 'project' and project_id is not null)
     or (filing_kind = 'cross_functional' and project_id is not null)
@@ -113,85 +131,85 @@ create table public.transcripts (
 );
 
 create unique index transcripts_source_identity
-  on public.transcripts (tenant_id, source_system, source_external_id)
+  on flux.transcripts (tenant_id, source_system, source_external_id)
   where source_external_id is not null;
 
-create table public.transcript_speakers (
+create table flux.transcript_speakers (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null,
   transcript_id uuid not null,
   label text not null,
-  foreign key (transcript_id, tenant_id) references public.transcripts (id, tenant_id) on delete cascade
+  foreign key (transcript_id, tenant_id) references flux.transcripts (id, tenant_id) on delete cascade
 );
 
-create table public.transcript_related_projects (
+create table flux.transcript_related_projects (
   tenant_id uuid not null,
   transcript_id uuid not null,
   project_id uuid not null,
   primary key (transcript_id, project_id),
-  foreign key (transcript_id, tenant_id) references public.transcripts (id, tenant_id) on delete cascade,
-  foreign key (project_id, tenant_id) references public.projects (id, tenant_id) on delete cascade
+  foreign key (transcript_id, tenant_id) references flux.transcripts (id, tenant_id) on delete cascade,
+  foreign key (project_id, tenant_id) references flux.projects (id, tenant_id) on delete cascade
 );
 
-create table public.jobs (
+create table flux.jobs (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid not null references public.tenants (id) on delete cascade,
-  kind public.job_kind not null,
-  status public.job_status not null,
+  tenant_id uuid not null references flux.tenants (id) on delete cascade,
+  kind flux.job_kind not null,
+  status flux.job_status not null,
   transcript_id uuid,
   failure_reason text,
   attempt_count integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, tenant_id),
-  foreign key (transcript_id, tenant_id) references public.transcripts (id, tenant_id) on delete cascade,
+  foreign key (transcript_id, tenant_id) references flux.transcripts (id, tenant_id) on delete cascade,
   constraint jobs_attempt_count_check check (attempt_count >= 0)
 );
 
-create table public.job_events (
+create table flux.job_events (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null,
   job_id uuid not null,
-  status public.job_status not null,
+  status flux.job_status not null,
   detail text,
   created_at timestamptz not null default now(),
-  foreign key (job_id, tenant_id) references public.jobs (id, tenant_id) on delete cascade
+  foreign key (job_id, tenant_id) references flux.jobs (id, tenant_id) on delete cascade
 );
 
-create table public.knowledge_units (
+create table flux.knowledge_units (
   id uuid primary key default gen_random_uuid(),
-  tenant_id uuid not null references public.tenants (id) on delete cascade,
+  tenant_id uuid not null references flux.tenants (id) on delete cascade,
   project_id uuid,
   transcript_id uuid not null,
   extraction_job_id uuid,
-  unit_type public.unit_type not null,
+  unit_type flux.unit_type not null,
   title text not null,
   body text not null,
-  review_state public.review_state not null default 'proposed',
+  review_state flux.review_state not null default 'proposed',
   proposed_title text not null,
   proposed_body text not null,
   source_excerpt text,
   owner_name text,
-  owner_presence public.field_presence not null default 'unknown',
+  owner_presence flux.field_presence not null default 'unknown',
   dependencies jsonb not null default '[]'::jsonb,
-  dependencies_presence public.field_presence not null default 'unknown',
+  dependencies_presence flux.field_presence not null default 'unknown',
   systems_touched text[] not null default '{}',
-  systems_presence public.field_presence not null default 'unknown',
+  systems_presence flux.field_presence not null default 'unknown',
   acceptance_criteria text,
-  acceptance_presence public.field_presence not null default 'unknown',
+  acceptance_presence flux.field_presence not null default 'unknown',
   due_date date,
-  due_presence public.field_presence not null default 'unknown',
+  due_presence flux.field_presence not null default 'unknown',
   approval_required boolean,
-  approval_presence public.field_presence not null default 'unknown',
+  approval_presence flux.field_presence not null default 'unknown',
   extracted_at timestamptz not null default now(),
   reviewed_by uuid references auth.users (id) on delete set null,
   reviewed_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (id, tenant_id),
-  foreign key (project_id, tenant_id) references public.projects (id, tenant_id),
-  foreign key (transcript_id, tenant_id) references public.transcripts (id, tenant_id) on delete cascade,
-  foreign key (extraction_job_id, tenant_id) references public.jobs (id, tenant_id),
+  foreign key (project_id, tenant_id) references flux.projects (id, tenant_id),
+  foreign key (transcript_id, tenant_id) references flux.transcripts (id, tenant_id) on delete cascade,
+  foreign key (extraction_job_id, tenant_id) references flux.jobs (id, tenant_id),
   constraint knowledge_units_owner_check check (
     (owner_presence = 'unknown' and owner_name is null)
     or (owner_presence = 'known' and owner_name is not null and btrim(owner_name) <> '')
@@ -219,20 +237,20 @@ create table public.knowledge_units (
 );
 
 create index knowledge_units_review_idx
-  on public.knowledge_units (tenant_id, review_state, created_at);
+  on flux.knowledge_units (tenant_id, review_state, created_at);
 
-create table public.review_events (
+create table flux.review_events (
   id uuid primary key default gen_random_uuid(),
   tenant_id uuid not null,
   knowledge_unit_id uuid not null,
   actor_id uuid references auth.users (id) on delete set null,
-  action public.review_action not null,
+  action flux.review_action not null,
   note text,
   created_at timestamptz not null default now(),
-  foreign key (knowledge_unit_id, tenant_id) references public.knowledge_units (id, tenant_id) on delete cascade
+  foreign key (knowledge_unit_id, tenant_id) references flux.knowledge_units (id, tenant_id) on delete cascade
 );
 
-create or replace function public.touch_updated_at()
+create or replace function flux.touch_updated_at()
 returns trigger
 language plpgsql
 as $$
@@ -243,14 +261,14 @@ end;
 $$;
 
 create trigger jobs_touch_updated_at
-  before update on public.jobs
-  for each row execute function public.touch_updated_at();
+  before update on flux.jobs
+  for each row execute function flux.touch_updated_at();
 
 create trigger knowledge_units_touch_updated_at
-  before update on public.knowledge_units
-  for each row execute function public.touch_updated_at();
+  before update on flux.knowledge_units
+  for each row execute function flux.touch_updated_at();
 
-create or replace function public.knowledge_units_review_columns_only()
+create or replace function flux.knowledge_units_review_columns_only()
 returns trigger
 language plpgsql
 as $$
@@ -287,46 +305,46 @@ end;
 $$;
 
 create trigger knowledge_units_review_columns_only
-  before update on public.knowledge_units
-  for each row execute function public.knowledge_units_review_columns_only();
+  before update on flux.knowledge_units
+  for each row execute function flux.knowledge_units_review_columns_only();
 
 -- Security definer helpers bypass RLS so policies can call them without recursion.
 -- They answer questions about auth.uid() only.
 
-create or replace function public.tenant_role(tid uuid)
-returns public.tenant_role
+create or replace function flux.tenant_role(tid uuid)
+returns flux.tenant_role
 language sql
 stable
 security definer
-set search_path = public
+set search_path = flux, pg_temp
 as $$
   select m.role
-  from public.tenant_memberships m
+  from flux.tenant_memberships m
   where m.tenant_id = tid
     and m.user_id = auth.uid();
 $$;
 
-create or replace function public.is_tenant_member(tid uuid)
+create or replace function flux.is_tenant_member(tid uuid)
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = flux, pg_temp
 as $$
-  select public.tenant_role(tid) is not null;
+  select flux.tenant_role(tid) is not null;
 $$;
 
-create or replace function public.can_read_project(pid uuid)
+create or replace function flux.can_read_project(pid uuid)
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = flux, pg_temp
 as $$
   select exists (
     select 1
-    from public.projects p
-    join public.tenant_memberships m
+    from flux.projects p
+    join flux.tenant_memberships m
       on m.tenant_id = p.tenant_id
      and m.user_id = auth.uid()
     where p.id = pid
@@ -334,7 +352,7 @@ as $$
         m.role = 'admin'
         or exists (
           select 1
-          from public.project_memberships pm
+          from flux.project_memberships pm
           where pm.project_id = p.id
             and pm.user_id = auth.uid()
         )
@@ -342,17 +360,17 @@ as $$
   );
 $$;
 
-create or replace function public.can_read_transcript(transcript_id uuid)
+create or replace function flux.can_read_transcript(transcript_id uuid)
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = flux, pg_temp
 as $$
   select exists (
     select 1
-    from public.transcripts t
-    join public.tenant_memberships m
+    from flux.transcripts t
+    join flux.tenant_memberships m
       on m.tenant_id = t.tenant_id
      and m.user_id = auth.uid()
     where t.id = transcript_id
@@ -364,7 +382,7 @@ as $$
             t.project_id is null
             or exists (
               select 1
-              from public.project_memberships pm
+              from flux.project_memberships pm
               where pm.project_id = t.project_id
                 and pm.user_id = auth.uid()
             )
@@ -374,7 +392,7 @@ as $$
           t.project_id is not null
           and exists (
             select 1
-            from public.project_memberships pm
+            from flux.project_memberships pm
             where pm.project_id = t.project_id
               and pm.user_id = auth.uid()
               and pm.can_read_transcripts
@@ -384,17 +402,17 @@ as $$
   );
 $$;
 
-create or replace function public.can_read_unit(unit_id uuid)
+create or replace function flux.can_read_unit(unit_id uuid)
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = flux, pg_temp
 as $$
   select exists (
     select 1
-    from public.knowledge_units u
-    join public.tenant_memberships m
+    from flux.knowledge_units u
+    join flux.tenant_memberships m
       on m.tenant_id = u.tenant_id
      and m.user_id = auth.uid()
     where u.id = unit_id
@@ -405,7 +423,7 @@ as $$
             u.project_id is null and m.role in ('reviewer', 'approver')
             or exists (
               select 1
-              from public.project_memberships pm
+              from flux.project_memberships pm
               where pm.project_id = u.project_id
                 and pm.user_id = auth.uid()
             )
@@ -419,17 +437,17 @@ as $$
   );
 $$;
 
-create or replace function public.can_review_unit(unit_id uuid)
+create or replace function flux.can_review_unit(unit_id uuid)
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = flux, pg_temp
 as $$
   select exists (
     select 1
-    from public.knowledge_units u
-    join public.tenant_memberships m
+    from flux.knowledge_units u
+    join flux.tenant_memberships m
       on m.tenant_id = u.tenant_id
      and m.user_id = auth.uid()
     where u.id = unit_id
@@ -439,7 +457,7 @@ as $$
         or u.project_id is null
         or exists (
           select 1
-          from public.project_memberships pm
+          from flux.project_memberships pm
           where pm.project_id = u.project_id
             and pm.user_id = auth.uid()
         )
@@ -447,39 +465,39 @@ as $$
   );
 $$;
 
-create or replace function public.review_unit(unit_id uuid, action text)
-returns public.knowledge_units
+create or replace function flux.review_unit(unit_id uuid, action text)
+returns flux.knowledge_units
 language plpgsql
 security invoker
-set search_path = public
+set search_path = flux, pg_temp
 as $$
 declare
-  updated public.knowledge_units;
-  next_state public.review_state;
+  updated flux.knowledge_units;
+  next_state flux.review_state;
 begin
   if action not in ('accept', 'reject') then
     raise exception 'invalid_action' using errcode = '22023';
   end if;
 
   next_state := case
-    when action = 'accept' then 'accepted'::public.review_state
-    else 'rejected'::public.review_state
+    when action = 'accept' then 'accepted'::flux.review_state
+    else 'rejected'::flux.review_state
   end;
 
-  insert into public.review_events (tenant_id, knowledge_unit_id, actor_id, action)
-  select u.tenant_id, u.id, auth.uid(), action::public.review_action
-  from public.knowledge_units u
+  insert into flux.review_events (tenant_id, knowledge_unit_id, actor_id, action)
+  select u.tenant_id, u.id, auth.uid(), action::flux.review_action
+  from flux.knowledge_units u
   where u.id = unit_id
     and u.review_state = 'proposed'
-    and public.can_review_unit(u.id);
+    and flux.can_review_unit(u.id);
 
-  update public.knowledge_units
+  update flux.knowledge_units
   set review_state = next_state,
       reviewed_by = auth.uid(),
       reviewed_at = now()
   where id = unit_id
     and review_state = 'proposed'
-    and public.can_review_unit(id)
+    and flux.can_review_unit(id)
   returning * into updated;
 
   if not found then
@@ -490,151 +508,151 @@ begin
 end;
 $$;
 
-alter table public.tenants enable row level security;
-alter table public.tenant_memberships enable row level security;
-alter table public.departments enable row level security;
-alter table public.projects enable row level security;
-alter table public.project_memberships enable row level security;
-alter table public.transcripts enable row level security;
-alter table public.transcript_speakers enable row level security;
-alter table public.transcript_related_projects enable row level security;
-alter table public.jobs enable row level security;
-alter table public.job_events enable row level security;
-alter table public.knowledge_units enable row level security;
-alter table public.review_events enable row level security;
+alter table flux.tenants enable row level security;
+alter table flux.tenant_memberships enable row level security;
+alter table flux.departments enable row level security;
+alter table flux.projects enable row level security;
+alter table flux.project_memberships enable row level security;
+alter table flux.transcripts enable row level security;
+alter table flux.transcript_speakers enable row level security;
+alter table flux.transcript_related_projects enable row level security;
+alter table flux.jobs enable row level security;
+alter table flux.job_events enable row level security;
+alter table flux.knowledge_units enable row level security;
+alter table flux.review_events enable row level security;
 
-create policy tenants_select on public.tenants
+create policy tenants_select on flux.tenants
   for select to authenticated
-  using (public.is_tenant_member(id));
+  using (flux.is_tenant_member(id));
 
-create policy tenant_memberships_select on public.tenant_memberships
+create policy tenant_memberships_select on flux.tenant_memberships
   for select to authenticated
   using (
     user_id = auth.uid()
-    or public.tenant_role(tenant_id) = 'admin'
+    or flux.tenant_role(tenant_id) = 'admin'
   );
 
-create policy departments_select on public.departments
+create policy departments_select on flux.departments
   for select to authenticated
   using (
-    public.tenant_role(tenant_id) = 'admin'
+    flux.tenant_role(tenant_id) = 'admin'
     or exists (
       select 1
-      from public.projects p
+      from flux.projects p
       where p.department_id = departments.id
-        and public.can_read_project(p.id)
+        and flux.can_read_project(p.id)
     )
     or (
-      public.tenant_role(tenant_id) in ('reviewer', 'approver')
+      flux.tenant_role(tenant_id) in ('reviewer', 'approver')
       and exists (
         select 1
-        from public.transcripts t
+        from flux.transcripts t
         where t.department_id = departments.id
-          and public.can_read_transcript(t.id)
+          and flux.can_read_transcript(t.id)
       )
     )
   );
 
-create policy projects_select on public.projects
+create policy projects_select on flux.projects
   for select to authenticated
-  using (public.can_read_project(id));
+  using (flux.can_read_project(id));
 
-create policy project_memberships_select on public.project_memberships
+create policy project_memberships_select on flux.project_memberships
   for select to authenticated
   using (
     user_id = auth.uid()
-    or public.tenant_role(tenant_id) = 'admin'
+    or flux.tenant_role(tenant_id) = 'admin'
   );
 
-create policy transcripts_select on public.transcripts
+create policy transcripts_select on flux.transcripts
   for select to authenticated
-  using (public.can_read_transcript(id));
+  using (flux.can_read_transcript(id));
 
-create policy transcript_speakers_select on public.transcript_speakers
+create policy transcript_speakers_select on flux.transcript_speakers
   for select to authenticated
-  using (public.can_read_transcript(transcript_id));
+  using (flux.can_read_transcript(transcript_id));
 
-create policy transcript_related_projects_select on public.transcript_related_projects
+create policy transcript_related_projects_select on flux.transcript_related_projects
   for select to authenticated
-  using (public.can_read_transcript(transcript_id));
+  using (flux.can_read_transcript(transcript_id));
 
-create policy jobs_select on public.jobs
+create policy jobs_select on flux.jobs
   for select to authenticated
-  using (public.tenant_role(tenant_id) in ('admin', 'reviewer', 'approver'));
+  using (flux.tenant_role(tenant_id) in ('admin', 'reviewer', 'approver'));
 
-create policy job_events_select on public.job_events
+create policy job_events_select on flux.job_events
   for select to authenticated
-  using (public.tenant_role(tenant_id) in ('admin', 'reviewer', 'approver'));
+  using (flux.tenant_role(tenant_id) in ('admin', 'reviewer', 'approver'));
 
-create policy knowledge_units_select on public.knowledge_units
+create policy knowledge_units_select on flux.knowledge_units
   for select to authenticated
-  using (public.can_read_unit(id));
+  using (flux.can_read_unit(id));
 
-create policy knowledge_units_update on public.knowledge_units
+create policy knowledge_units_update on flux.knowledge_units
   for update to authenticated
-  using (review_state = 'proposed' and public.can_review_unit(id))
+  using (review_state = 'proposed' and flux.can_review_unit(id))
   with check (
     review_state in ('accepted', 'rejected')
     and reviewed_by = auth.uid()
   );
 
-create policy review_events_select on public.review_events
+create policy review_events_select on flux.review_events
   for select to authenticated
-  using (public.can_read_unit(knowledge_unit_id));
+  using (flux.can_read_unit(knowledge_unit_id));
 
-create policy review_events_insert on public.review_events
+create policy review_events_insert on flux.review_events
   for insert to authenticated
   with check (
     actor_id = auth.uid()
     and exists (
       select 1
-      from public.knowledge_units u
+      from flux.knowledge_units u
       where u.id = knowledge_unit_id
         and u.review_state = 'proposed'
-        and public.can_review_unit(u.id)
+        and flux.can_review_unit(u.id)
     )
   );
 
-revoke all on all tables in schema public from anon, authenticated;
+revoke all on all tables in schema flux from anon, authenticated;
 grant select on
-  public.tenants,
-  public.tenant_memberships,
-  public.departments,
-  public.projects,
-  public.project_memberships,
-  public.transcripts,
-  public.transcript_speakers,
-  public.transcript_related_projects,
-  public.jobs,
-  public.job_events,
-  public.knowledge_units,
-  public.review_events
+  flux.tenants,
+  flux.tenant_memberships,
+  flux.departments,
+  flux.projects,
+  flux.project_memberships,
+  flux.transcripts,
+  flux.transcript_speakers,
+  flux.transcript_related_projects,
+  flux.jobs,
+  flux.job_events,
+  flux.knowledge_units,
+  flux.review_events
 to authenticated;
 
-grant update (review_state, reviewed_by, reviewed_at) on public.knowledge_units to authenticated;
-grant insert (tenant_id, knowledge_unit_id, actor_id, action, note) on public.review_events to authenticated;
+grant update (review_state, reviewed_by, reviewed_at) on flux.knowledge_units to authenticated;
+grant insert (tenant_id, knowledge_unit_id, actor_id, action, note) on flux.review_events to authenticated;
 
-revoke all on function public.tenant_role(uuid) from public, anon;
-revoke all on function public.is_tenant_member(uuid) from public, anon;
-revoke all on function public.can_read_project(uuid) from public, anon;
-revoke all on function public.can_read_transcript(uuid) from public, anon;
-revoke all on function public.can_read_unit(uuid) from public, anon;
-revoke all on function public.can_review_unit(uuid) from public, anon;
-revoke all on function public.review_unit(uuid, text) from public, anon;
+revoke all on function flux.tenant_role(uuid) from public, anon;
+revoke all on function flux.is_tenant_member(uuid) from public, anon;
+revoke all on function flux.can_read_project(uuid) from public, anon;
+revoke all on function flux.can_read_transcript(uuid) from public, anon;
+revoke all on function flux.can_read_unit(uuid) from public, anon;
+revoke all on function flux.can_review_unit(uuid) from public, anon;
+revoke all on function flux.review_unit(uuid, text) from public, anon;
 
-grant execute on function public.tenant_role(uuid) to authenticated;
-grant execute on function public.is_tenant_member(uuid) to authenticated;
-grant execute on function public.can_read_project(uuid) to authenticated;
-grant execute on function public.can_read_transcript(uuid) to authenticated;
-grant execute on function public.can_read_unit(uuid) to authenticated;
-grant execute on function public.can_review_unit(uuid) to authenticated;
-grant execute on function public.review_unit(uuid, text) to authenticated;
+grant execute on function flux.tenant_role(uuid) to authenticated;
+grant execute on function flux.is_tenant_member(uuid) to authenticated;
+grant execute on function flux.can_read_project(uuid) to authenticated;
+grant execute on function flux.can_read_transcript(uuid) to authenticated;
+grant execute on function flux.can_read_unit(uuid) to authenticated;
+grant execute on function flux.can_review_unit(uuid) to authenticated;
+grant execute on function flux.review_unit(uuid, text) to authenticated;
 
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
-    grant all on all tables in schema public to service_role;
-    grant execute on all functions in schema public to service_role;
+    grant all on all tables in schema flux to service_role;
+    grant execute on all functions in schema flux to service_role;
   end if;
   if exists (select 1 from information_schema.schemata where schema_name = 'storage')
      and exists (

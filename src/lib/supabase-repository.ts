@@ -1,7 +1,11 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient as BaseSupabaseClient } from "@supabase/supabase-js";
 import { AppError, type Actor, type Department, type Job, type JobStatus, type KnowledgeUnit, type Membership, type Project, type Tenant, type Transcript, type UnitListItem } from "./domain";
 import { canReadProject, canReadUnit, canReviewUnit, canSeeJobs } from "./authz";
 import type { JobEvent, NewJob, NewTranscript, NewUnit, Repository } from "./repository";
+
+// Clients are configured for the flux schema (see FLUX_DB_SCHEMA), so accept any schema name.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type SupabaseClient = BaseSupabaseClient<any, any, any>;
 
 type Row = Record<string, unknown>;
 

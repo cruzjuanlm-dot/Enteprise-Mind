@@ -272,16 +272,16 @@ function addRelationship(
   }
   appendSeed(
     root,
-    `insert into public.entity_relationships (id, relationship_type, from_type, from_id, to_type, to_id) values (${sql(relationship.id)}, ${sql(relationship.type)}, ${sql(relationship.fromType)}, ${sql(relationship.fromId)}, ${sql(relationship.toType)}, ${sql(relationship.toId)}) on conflict (id) do nothing;`,
+    `insert into flux.entity_relationships (id, relationship_type, from_type, from_id, to_type, to_id) values (${sql(relationship.id)}, ${sql(relationship.type)}, ${sql(relationship.fromType)}, ${sql(relationship.fromId)}, ${sql(relationship.toType)}, ${sql(relationship.toId)}) on conflict (id) do nothing;`,
     `'${relationship.id}'`,
   );
 }
 
 function entityInsert(entity: CatalogEntity): string {
   if (entity.type === "action_item") {
-    return `insert into public.action_items (id, name, summary, project_id, owner_role_id, state) values (${sql(entity.id)}, ${sql(entity.name)}, ${sql(entity.summary)}, ${sql(entity.project_id ?? "")}, ${entity.owner_role_id ? sql(entity.owner_role_id) : "null"}, ${sql(entity.state ?? "open")}) on conflict (id) do nothing;`;
+    return `insert into flux.action_items (id, name, summary, project_id, owner_role_id, state) values (${sql(entity.id)}, ${sql(entity.name)}, ${sql(entity.summary)}, ${sql(entity.project_id ?? "")}, ${entity.owner_role_id ? sql(entity.owner_role_id) : "null"}, ${sql(entity.state ?? "open")}) on conflict (id) do nothing;`;
   }
-  return `insert into public.decisions (id, name, summary, project_id, state) values (${sql(entity.id)}, ${sql(entity.name)}, ${sql(entity.summary)}, ${sql(entity.project_id ?? "")}, ${sql(entity.state ?? "proposed")}) on conflict (id) do nothing;`;
+  return `insert into flux.decisions (id, name, summary, project_id, state) values (${sql(entity.id)}, ${sql(entity.name)}, ${sql(entity.summary)}, ${sql(entity.project_id ?? "")}, ${sql(entity.state ?? "proposed")}) on conflict (id) do nothing;`;
 }
 
 function listUnitIds(root: string, projectId: string): string[] {
@@ -307,10 +307,10 @@ function rememberUnits(
   }[],
 ): void {
   for (const unit of units) {
-    const ref = `insert into public.unit_refs (id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path, commit_sha, supersedes) values (${sql(unit.id)}, ${sql(unit.unitType)}, 'project', ${sql(unit.projectId)}, ${sql(unit.sourceId)}, ${sql(unit.title)}, 1, 'draft', ${sql(OWNER)}, ${sql(unit.unitPath)}, null, null) on conflict (id) do nothing;`;
+    const ref = `insert into flux.unit_refs (id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path, commit_sha, supersedes) values (${sql(unit.id)}, ${sql(unit.unitType)}, 'project', ${sql(unit.projectId)}, ${sql(unit.sourceId)}, ${sql(unit.title)}, 1, 'draft', ${sql(OWNER)}, ${sql(unit.unitPath)}, null, null) on conflict (id) do nothing;`;
     const links = unit.entityIds.map(
       (entityId) =>
-        `insert into public.unit_ref_entities (unit_id, entity_id) values (${sql(unit.id)}, ${sql(entityId)}) on conflict (unit_id, entity_id) do nothing;`,
+        `insert into flux.unit_ref_entities (unit_id, entity_id) values (${sql(unit.id)}, ${sql(entityId)}) on conflict (unit_id, entity_id) do nothing;`,
     );
     appendSeed(root, [ref, ...links].join("\n"), `'${unit.id}'`);
   }

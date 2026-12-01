@@ -359,21 +359,21 @@ function assertMigration(root: string, issues: Issue[]) {
     return;
   }
   const sql = fs.readFileSync(absolute, "utf8");
-  if (!/create table public\.unit_refs/i.test(sql) || !/\brepo_path\b/.test(sql) || !/\bcommit_sha\b/.test(sql)) {
+  if (!/create table flux\.unit_refs/i.test(sql) || !/\brepo_path\b/.test(sql) || !/\bcommit_sha\b/.test(sql)) {
     issues.push({ file: relative, message: "unit_refs must store repo_path and commit_sha." });
   }
-  if (!/create table public\.entity_projects/i.test(sql)) {
-    issues.push({ file: relative, message: "Catalog projects must use public.entity_projects." });
+  if (!/create table flux\.entity_projects/i.test(sql)) {
+    issues.push({ file: relative, message: "Catalog projects must use flux.entity_projects." });
   }
-  if (/create table public\.projects\b/i.test(sql)) {
-    issues.push({ file: relative, message: "The entities migration must not create public.projects." });
+  if (/create table flux\.projects\b/i.test(sql)) {
+    issues.push({ file: relative, message: "The entities migration must not create flux.projects." });
   }
   for (const column of ["unit_type", "scope", "project_id", "source_id"]) {
     if (!new RegExp(`\\b${column}\\b`).test(sql)) {
       issues.push({ file: relative, message: `unit_refs must store ${column}.` });
     }
   }
-  if (/create table public\.transcripts/i.test(sql)) {
+  if (/create table flux\.transcripts/i.test(sql)) {
     issues.push({ file: relative, message: "The entities migration must not store transcripts." });
   }
 }

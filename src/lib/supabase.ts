@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { FLUX_DB_SCHEMA } from "./env";
 
 export function createServiceClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -8,6 +9,7 @@ export function createServiceClient() {
   if (!url || !key) throw new Error("Supabase service environment is not configured.");
   return createClient(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
+    db: { schema: FLUX_DB_SCHEMA },
   });
 }
 
@@ -17,6 +19,7 @@ export async function createSupabaseServerClient() {
   if (!url || !anon) throw new Error("Supabase environment is not configured.");
   const cookieStore = await cookies();
   return createServerClient(url, anon, {
+    db: { schema: FLUX_DB_SCHEMA },
     cookies: {
       getAll() {
         return cookieStore.getAll();

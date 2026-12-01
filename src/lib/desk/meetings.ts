@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { isPublicSupabaseConfigured } from "../env";
+import { FLUX_DB_SCHEMA, isPublicSupabaseConfigured } from "../env";
 import { SEEDED_ADMIN_BOTS } from "../admin/view";
 
 export const MEETING_STEPS = [
@@ -76,7 +76,7 @@ export async function loadMeetingBoard(env: NodeJS.ProcessEnv = process.env): Pr
   const url = env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
   const anon = env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
   try {
-    const client = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const client = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false }, db: { schema: FLUX_DB_SCHEMA } });
     const { data, error } = await client.from("meetings").select("id, title, project_id, starts_at");
     if (error) throw new Error("meetings_unavailable");
     const meetings = (data ?? []).map((row) => ({

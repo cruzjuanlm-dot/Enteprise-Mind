@@ -6,11 +6,11 @@
 
 begin;
 
-insert into public.workspaces (id, name, slug) values
+insert into flux.workspaces (id, name, slug) values
   ('workspace.hearthline', 'Hearthline Instruments', 'hearthline')
 on conflict (id) do nothing;
 
-insert into public.subscribers (id, workspace_id, display_name, email) values
+insert into flux.subscribers (id, workspace_id, display_name, email) values
   (
     'subscriber.hearthline-admin',
     'workspace.hearthline',
@@ -25,11 +25,11 @@ insert into public.subscribers (id, workspace_id, display_name, email) values
   )
 on conflict (id) do nothing;
 
-insert into public.admin_roles (subscriber_id, workspace_id) values
+insert into flux.admin_roles (subscriber_id, workspace_id) values
   ('subscriber.hearthline-admin', 'workspace.hearthline')
 on conflict (subscriber_id) do nothing;
 
-insert into public.api_tokens (
+insert into flux.api_tokens (
   id,
   subscriber_id,
   workspace_id,
@@ -73,7 +73,7 @@ insert into public.api_tokens (
   )
 on conflict (id) do nothing;
 
-insert into public.audit_log (id, actor_subscriber_id, action, target, detail, created_at) values
+insert into flux.audit_log (id, actor_subscriber_id, action, target, detail, created_at) values
   (
     'audit.token-active-create',
     'subscriber.hearthline-admin',
@@ -100,7 +100,7 @@ insert into public.audit_log (id, actor_subscriber_id, action, target, detail, c
   )
 on conflict (id) do nothing;
 
-insert into public.bots (id, meeting_id, recall_bot_id, status, join_at) values
+insert into flux.bots (id, meeting_id, recall_bot_id, status, join_at) values
   (
     'bot.kilnwatch-seed',
     'meeting.kilnwatch-release-standup',

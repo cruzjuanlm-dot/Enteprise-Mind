@@ -53,7 +53,7 @@ test("entities migration and seed apply on a fresh local database", { timeout: 1
     `select c.relname, c.relrowsecurity
      from pg_class c
      join pg_namespace n on n.oid = c.relnamespace
-     where n.nspname = 'public' and c.relkind = 'r'`,
+     where n.nspname = 'flux' and c.relkind = 'r'`,
   );
   const byName = new Map(tables.rows.map((row) => [row.relname, row.relrowsecurity]));
   for (const type of ENTITY_TYPES) {
@@ -63,14 +63,14 @@ test("entities migration and seed apply on a fresh local database", { timeout: 1
     assert.equal(byName.get(name), true, name);
   }
 
-  const systems = await db.query<{ count: number }>("select count(*)::int as count from public.systems");
+  const systems = await db.query<{ count: number }>("select count(*)::int as count from flux.systems");
   const units = await db.query<{ count: number; pinned: number }>(
-    "select count(*)::int as count, count(commit_sha)::int as pinned from public.unit_refs",
+    "select count(*)::int as count, count(commit_sha)::int as pinned from flux.unit_refs",
   );
   const transcriptTables = await db.query<{ count: number }>(
     `select count(*)::int as count
      from pg_tables
-     where schemaname = 'public' and tablename = 'transcripts'`,
+     where schemaname = 'flux' and tablename = 'transcripts'`,
   );
   assert.equal(systems.rows[0]?.count, 3);
   assert.equal(units.rows[0]?.count, 5);
@@ -83,7 +83,7 @@ test("catalog read policies are created when anon and authenticated exist", { ti
   const db = await coreDatabase();
   await db.exec(entitiesSql);
   const policies = await db.query<{ count: number }>(
-    `select count(*)::int as count from pg_policies where schemaname = 'public' and policyname = 'systems_read'`,
+    `select count(*)::int as count from pg_policies where schemaname = 'flux' and policyname = 'systems_read'`,
   );
   assert.equal(policies.rows[0]?.count, 1);
   await db.close();
@@ -117,14 +117,14 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
   await db.exec(seedAdmin);
 
   const pilot = await db.query<{ name: string }>(
-    "select name from public.projects where id = '44444444-4444-4444-8444-444444444444'",
+    "select name from flux.projects where id = '44444444-4444-4444-8444-444444444444'",
   );
   const catalog = await db.query<{ name: string }>(
-    "select name from public.entity_projects where id = 'project.kilnwatch'",
+    "select name from flux.entity_projects where id = 'project.kilnwatch'",
   );
-  const units = await db.query<{ count: number }>("select count(*)::int as count from public.unit_refs");
+  const units = await db.query<{ count: number }>("select count(*)::int as count from flux.unit_refs");
   const transcripts = await db.query<{ count: number }>(
-    "select count(*)::int as count from information_schema.tables where table_schema = 'public' and table_name = 'transcripts'",
+    "select count(*)::int as count from information_schema.tables where table_schema = 'flux' and table_name = 'transcripts'",
   );
   assert.equal(pilot.rows[0]?.name, "Sensor firmware review");
   assert.equal(catalog.rows[0]?.name, "Kilnwatch teaching release");

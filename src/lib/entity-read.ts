@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { isPublicSupabaseConfigured } from "./env";
+import { FLUX_DB_SCHEMA, isPublicSupabaseConfigured } from "./env";
 import {
   ENTITY_TABLE,
   ENTITY_TYPES,
@@ -82,7 +82,7 @@ async function readSupabaseEntities(
 ): Promise<{ entities: SeedEntity[]; relationships: SeedRelationship[] }> {
   const url = env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
   const anon = env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
-  const supabase = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const supabase = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false }, db: { schema: FLUX_DB_SCHEMA } });
   const entityBatches = await Promise.all(
     ENTITY_TYPES.map(async (type) => {
       const table = ENTITY_TABLE[type];
