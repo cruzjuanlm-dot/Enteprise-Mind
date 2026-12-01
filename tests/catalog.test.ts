@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { deniedTerms } from "../src/lib/denylist";
 import { loadEntities } from "../src/lib/entity-read";
-import { loadDeclarations } from "../src/lib/ontology";
+import { loadDeclarations, loadSeedEntities, loadSeedRelationships } from "../src/lib/ontology";
 import { collectUnits } from "../src/lib/unit-index";
 import { validateRepository, validateUnitFile } from "../src/lib/validate-content";
 
@@ -154,4 +154,14 @@ test("catalog pages are static and do not read the session", () => {
   assert.match(catalogPage, /force-static/);
   assert.doesNotMatch(unitPage, /getContext|cookies\(/);
   assert.doesNotMatch(catalogPage, /getContext|cookies\(/);
+});
+
+test("seed loaders use the bundled JSON when the files are not on disk", () => {
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), "flux-seed-missing-"));
+  const fromDisk = loadSeedEntities(root);
+  const bundled = loadSeedEntities(empty);
+  const bundledRel = loadSeedRelationships(empty);
+  assert.deepEqual(bundled, fromDisk);
+  assert.ok(bundled.some((entity) => entity.id === "system.kiln-ledger"));
+  assert.ok(Array.isArray(bundledRel) && bundledRel.length > 0);
 });

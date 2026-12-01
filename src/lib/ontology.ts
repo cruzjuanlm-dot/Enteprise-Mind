@@ -1,6 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import bundledEntities from "../../ontology/seed/entities.json";
+import bundledRelationships from "../../ontology/seed/relationships.json";
+
 export const ENTITY_TYPES = [
   "system",
   "environment",
@@ -116,11 +119,20 @@ export function loadDeclarations(root = process.cwd()): OntologyDeclaration[] {
 }
 
 export function loadSeedEntities(root = process.cwd()): SeedEntity[] {
-  return readJson(path.join(root, "ontology/seed/entities.json")) as unknown as SeedEntity[];
+  return readSeedJson(path.join(root, "ontology/seed/entities.json"), bundledEntities) as SeedEntity[];
 }
 
 export function loadSeedRelationships(root = process.cwd()): SeedRelationship[] {
-  return readJson(path.join(root, "ontology/seed/relationships.json")) as unknown as SeedRelationship[];
+  return readSeedJson(path.join(root, "ontology/seed/relationships.json"), bundledRelationships) as SeedRelationship[];
+}
+
+function readSeedJson(file: string, bundled: unknown): unknown {
+  // On Vercel, process.cwd() is /var/task and untraced JSON is missing.
+  // The import keeps the committed seed in the serverless bundle.
+  if (fs.existsSync(file)) {
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  }
+  return bundled;
 }
 
 function readJson(file: string): Record<string, unknown> {
