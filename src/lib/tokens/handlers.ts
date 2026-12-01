@@ -19,11 +19,18 @@ export type TokenDeps = {
   store: TokenStore;
   now: () => number;
   subscriber: SubscriberRecord;
+  /** When an admin issues the token, the audit actor is the admin, not the owner. */
+  auditActorId?: string;
+  auditExtra?: Record<string, unknown>;
+  /** Only `/tokens` and `/admin` are accepted. Anything else stays on `/tokens`. */
+  successHref?: string;
+  /** Used when the request omits a label. Subscriber creates keep "Personal token". */
+  defaultLabel?: string;
 };
 
 export async function handleCreateToken(request: Request, deps: TokenDeps): Promise<Response> {
   try {
-    const body = await readCreateBody(request);
+    const body = await readCreateBody(request, deps.defaultLabel ?? "Personal token");
     const pepper = tokenPepper(deps.env);
     const plaintext = generatePlaintextToken();
     const createdAt = new Date(deps.now()).toISOString();
@@ -47,15 +54,20 @@ export async function handleCreateToken(request: Request, deps: TokenDeps): Prom
     const metadata = toTokenMetadata(record);
     await deps.store.appendAudit({
       id: newAuditId(),
-      actorSubscriberId: deps.subscriber.id,
+      actorSubscriberId: deps.auditActorId ?? deps.subscriber.id,
       action: "token.create",
       target: record.id,
-      detail: { prefix: record.prefix, last4: record.last4, scopes: record.scopes },
+      detail: {
+        ...deps.auditExtra,
+        prefix: record.prefix,
+        last4: record.last4,
+        scopes: record.scopes,
+      },
       createdAt,
     });
     const headers = { "cache-control": "no-store" };
     if (wantsHtml(request)) {
-      return new Response(renderTokenOnce(plaintext, metadata), {
+      return new Response(renderTokenOnce(plaintext, metadata, tokenPageBack(deps.successHref)), {
         status: 200,
         headers: { ...headers, "content-type": "text/html; charset=utf-8", "referrer-policy": "no-referrer" },
       });
@@ -109,7 +121,10 @@ export async function handleBearer(
   }
 }
 
-async function readCreateBody(request: Request): Promise<{ label: string; scopes: TokenScope[]; expiresAt: string | null }> {
+async function readCreateBody(
+  request: Request,
+  defaultLabel: string,
+): Promise<{ label: string; scopes: TokenScope[]; expiresAt: string | null }> {
   const contentType = request.headers.get("content-type") ?? "";
   if (contentType.includes("application/json")) {
     let payload: unknown;
@@ -122,7 +137,7 @@ async function readCreateBody(request: Request): Promise<{ label: string; scopes
     const record = payload as Record<string, unknown>;
     const scopes = parseScopes(record.scopes);
     if (!scopes) throw new TokenAuthError("invalid_request", 400);
-    const label = typeof record.label === "string" && record.label.trim() ? record.label.trim().slice(0, 80) : "Personal token";
+    const label = typeof record.label === "string" && record.label.trim() ? record.label.trim().slice(0, 80) : defaultLabel;
     const expiresAt = typeof record.expiresAt === "string" && record.expiresAt.trim() ? record.expiresAt.trim() : null;
     return { label, scopes, expiresAt };
   }
@@ -131,7 +146,7 @@ async function readCreateBody(request: Request): Promise<{ label: string; scopes
   const scopes = parseScopes(selected);
   if (!scopes) throw new TokenAuthError("invalid_request", 400);
   const labelValue = form.get("label");
-  const label = typeof labelValue === "string" && labelValue.trim() ? labelValue.trim().slice(0, 80) : "Personal token";
+  const label = typeof labelValue === "string" && labelValue.trim() ? labelValue.trim().slice(0, 80) : defaultLabel;
   const expiry = form.get("expiresAt");
   const expiresAt = typeof expiry === "string" && expiry.trim() ? new Date(expiry).toISOString() : null;
   if (typeof expiry === "string" && expiry.trim() && Number.isNaN(Date.parse(expiresAt ?? ""))) {
@@ -151,7 +166,16 @@ async function readTokenId(request: Request): Promise<string | null> {
   return typeof id === "string" && id.trim() ? id.trim() : null;
 }
 
-function renderTokenOnce(plaintext: string, metadata: TokenMetadata): string {
+function tokenPageBack(href: string | undefined): { href: "/admin" | "/tokens"; label: string } {
+  if (href === "/admin") return { href: "/admin", label: "Back to admin" };
+  return { href: "/tokens", label: "Back to tokens" };
+}
+
+function renderTokenOnce(
+  plaintext: string,
+  metadata: TokenMetadata,
+  back: { href: "/admin" | "/tokens"; label: string },
+): string {
   const scopes = metadata.scopes.join(", ");
   return `<!doctype html>
 <html lang="en">
@@ -172,7 +196,7 @@ function renderTokenOnce(plaintext: string, metadata: TokenMetadata): string {
     <p>This is the only time the token is shown. Enterprise Mind stores a hash, the prefix, and the last four characters.</p>
     <code>${escapeHtml(plaintext)}</code>
     <p>Prefix ${escapeHtml(metadata.prefix)} · last four ${escapeHtml(metadata.last4)} · scopes ${escapeHtml(scopes)}</p>
-    <p><a href="/tokens">Back to tokens</a></p>
+    <p><a href="${back.href}">${escapeHtml(back.label)}</a></p>
   </main>
 </body>
 </html>`;

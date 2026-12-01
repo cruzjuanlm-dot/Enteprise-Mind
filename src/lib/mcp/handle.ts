@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { RecallDeps } from "../recall/deps";
 import { handleCreateBot } from "../recall/create-bot";
 import type { RecallStore } from "../recall/store";
-import { authenticateBearer, tokenErrorResponse } from "../tokens/authenticate";
+import { tokenErrorResponse, verifyMcpBearer } from "../tokens/authenticate";
 import type { TokenStore } from "../tokens/store";
 import { listCatalogActionItems, listCatalogEntities, MCP_TOOL_SCOPES, readUnit, searchUnits, type McpToolName } from "./catalog";
 
@@ -26,11 +26,10 @@ export async function handleMcp(request: Request, deps: McpDeps): Promise<Respon
   }
   let scopes: string[];
   try {
-    const auth = await authenticateBearer(request, {
+    const auth = await verifyMcpBearer(request, {
       env: deps.env,
       store: deps.store,
       now: deps.now(),
-      requireSubscription: true,
     });
     scopes = auth.scopes;
   } catch (error) {
