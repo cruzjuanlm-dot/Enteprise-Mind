@@ -8,7 +8,7 @@ const PROJECT_NOTE: Record<string, string> = {
   [FIXTURES.otherProject]: "Shared context for accepted records at Bramble Civic Works.",
 };
 
-export const metadata = { title: "Departments · Enterprise Mind" };
+export const metadata = { title: "Departments · Flux" };
 
 export default async function DepartmentsPage() {
   const { actor, repo } = await getContext();

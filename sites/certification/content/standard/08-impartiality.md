@@ -17,6 +17,6 @@ This separation is the licensing model.
 
 The text of the Flux standard is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). You may copy it and adapt it. Attribution is required.
 
-The marks are not in that license. "Flux" used as a credential, the tier titles used as a credential, and the credential ids are controlled by the Certification Board. Teaching the terms is allowed. Issuing a Flux credential is not, unless the Board has licensed the examination.
+The marks are not in that license. "Value Cycle Framework Certification" used as a credential, the tier titles used as a credential, and the credential ids are controlled by the Certification Board. Teaching the terms is allowed. Issuing a Value Cycle Framework Certification credential is not, unless the Board has licensed the examination.
 
 The Flux tool is a separate work. Using the tool does not grant a mark. Holding a mark does not assign any right in the tool.

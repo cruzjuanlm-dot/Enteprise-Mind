@@ -4,7 +4,7 @@ import { canManageJobs } from "@/lib/authz";
 import { errorText, formatWhen, jobTone, statusLabel } from "@/lib/present";
 import { getContext } from "@/lib/session";
 
-export const metadata = { title: "Jobs · Enterprise Mind" };
+export const metadata = { title: "Jobs · Flux" };
 
 export default async function JobsPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const params = await searchParams;

@@ -5,7 +5,7 @@ import { isPublicSupabaseConfigured } from "@/lib/env";
 import { ENTITY_LABEL, ENTITY_TYPES, loadDeclarations, loadSeedEntities, type EntityType } from "@/lib/ontology";
 
 export const metadata = {
-  title: "Entities · Enterprise Mind",
+  title: "Entities · Flux",
   description: "Hearthline entity rows from Supabase, or the committed seed when that read is unavailable.",
 };
 

@@ -47,7 +47,7 @@ export function SiteHeader() {
     <header className="site-header">
       <div className="frame header-bar">
         <Link href="/" className="wordmark">
-          <span className="wordmark-name">Flux</span>
+          <span className="wordmark-name">Value Cycle Framework</span>
           <span className="wordmark-meta">Certification · Draft</span>
         </Link>
         <button

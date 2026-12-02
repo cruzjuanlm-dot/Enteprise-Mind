@@ -28,8 +28,8 @@ const mono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Flux certification",
-    template: "%s · Flux certification",
+    default: "Value Cycle Framework Certification",
+    template: "%s · Value Cycle Framework Certification",
   },
   description:
     "Draft prototype of the Flux standard, its courses, and its certifications. Fictional data.",

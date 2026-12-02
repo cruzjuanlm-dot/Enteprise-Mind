@@ -1,4 +1,4 @@
-# Enterprise Mind design
+# Flux design
 
 Status: adopted in the application theme (`src/app/globals.css`) and the review demo screens.
 Light theme only. Source contract: the product design notes for this pilot. Tokens below are the values components use.

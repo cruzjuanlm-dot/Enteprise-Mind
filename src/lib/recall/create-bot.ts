@@ -8,7 +8,7 @@ import { SubscriptionInactiveError, requireActiveSubscription } from "../subscri
 import { authenticatePlaintext } from "../tokens/authenticate";
 import { TOKEN_PREFIX, TokenAuthError } from "../tokens/crypto";
 
-const BOT_NAME = "Enterprise Mind";
+const BOT_NAME = "Flux";
 
 export async function handleCreateBot(request: Request, deps: RecallDeps): Promise<Response> {
   try {

@@ -4,7 +4,7 @@ import { ValueCycleFigure } from "@/components/value-cycle-figure";
 import { site } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: { absolute: "Flux certification" },
+  title: { absolute: "Value Cycle Framework Certification" },
 };
 
 const figureLabel =
@@ -22,8 +22,9 @@ export default function HomePage() {
           Learn it, get certified, or implement it.
         </h1>
         <p className="lede">
-          Anyone can read the text. A certification mark is issued and checked by Flux, not by a
-          piece of software. The Flux tool is a working register. The standard is the durable part.
+          Anyone can read the text. A certification mark is issued and checked by the Value Cycle
+          Framework Certification, not by a piece of software. The Flux tool is a working register.
+          The standard is the durable part.
         </p>
       </header>
       <section className="stack-tight" aria-labelledby="cycle-title">

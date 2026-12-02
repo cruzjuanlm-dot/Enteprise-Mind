@@ -5,7 +5,7 @@ import { errorText } from "@/lib/present";
 import { SAMPLE_TITLE, SAMPLE_TRANSCRIPT } from "@/lib/sample";
 import { getContext } from "@/lib/session";
 
-export const metadata = { title: "Submit transcript · Enterprise Mind" };
+export const metadata = { title: "Submit transcript · Flux" };
 
 export default async function IngestPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const params = await searchParams;
