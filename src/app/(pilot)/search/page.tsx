@@ -1,27 +1,46 @@
 import Link from "next/link";
+import { StatusChip } from "@/components/status-chip";
 import { searchUnits, visibleUnits } from "@/lib/desk/read";
 import { deskSnapshot } from "@/lib/desk/store";
-import { TYPE_LABEL } from "@/lib/frontmatter";
+import { TYPE_CODES, TYPE_LABEL } from "@/lib/frontmatter";
 import { loadSeedEntities } from "@/lib/ontology";
 
 export const dynamic = "force-dynamic";
 
-export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string; type?: string }> }) {
   const params = await searchParams;
   const query = params.q?.trim() ?? "";
+  const type = TYPE_CODES.find((code) => code === params.type) ?? null;
   const names = new Map(loadSeedEntities().map((entity) => [entity.id, entity.name]));
-  const matches = query ? searchUnits(visibleUnits(process.cwd(), deskSnapshot()), query, names) : [];
+  const matches = (query ? searchUnits(visibleUnits(process.cwd(), deskSnapshot()), query, names) : []).filter(
+    (unit) => !type || unit.type === type,
+  );
 
   return (
-    <main className="page">
-      <header className="page-head">
+    <main>
+      <header className="page-heading">
         <div>
-          <h1>Search</h1>
-          <p className="lede">Titles, bodies, ids, owners, and entity names. The reader does not search discarded transcripts.</p>
+          <h2>Results</h2>
+          <p>Titles, bodies, ids, owners, and entity names. The reader does not search discarded transcripts.</p>
         </div>
       </header>
+      <nav className="subtabs" aria-label="Type">
+        <Link href={query ? `/search?q=${encodeURIComponent(query)}` : "/search"} className={type ? "" : "active"}>
+          All
+        </Link>
+        {TYPE_CODES.map((code) => (
+          <Link
+            key={code}
+            href={`/search?${new URLSearchParams({ ...(query ? { q: query } : {}), type: code }).toString()}`}
+            className={type === code ? "active" : ""}
+          >
+            {TYPE_LABEL[code]}
+          </Link>
+        ))}
+      </nav>
       <form className="cluster" action="/search" method="get">
-        <label className="field">
+        {type ? <input type="hidden" name="type" value={type} /> : null}
+        <label className="field filter-field">
           <span className="label flat">Query</span>
           <input name="q" type="search" defaultValue={query} />
         </label>
@@ -29,26 +48,60 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           Search
         </button>
       </form>
-      {query ? (
-        <p className="meta">
-          {matches.length} {matches.length === 1 ? "unit" : "units"} for “{query}”.
-        </p>
-      ) : (
-        <p className="meta">Enter a word from a unit.</p>
-      )}
-      <ul className="queue">
-        {matches.map((unit) => (
-          <li key={unit.id}>
-            <Link href={`/units/${unit.id}`}>
-              <span className="queue-title">{unit.title}</span>
-              <span className="meta">
-                {TYPE_LABEL[unit.type]} · {unit.scope}
-                {unit.domain ? ` · ${unit.domain}` : ""}
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <section className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Matches</h2>
+            <p>
+              {query
+                ? `${matches.length} ${matches.length === 1 ? "unit" : "units"} for “${query}”.`
+                : "Enter a word from a unit. The header search uses this same grid."}
+            </p>
+          </div>
+        </div>
+        {query && matches.length === 0 ? (
+          <div className="empty-state">
+            <p>No units match that query.</p>
+            <p>Try a title, an owner, or an id from the catalog.</p>
+          </div>
+        ) : matches.length === 0 ? (
+          <div className="empty-state">
+            <p>The results grid is waiting for a query.</p>
+          </div>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Id</th>
+                  <th>Title</th>
+                  <th>Type</th>
+                  <th>Scope</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {matches.map((unit) => (
+                  <tr key={unit.id}>
+                    <td className="mono">
+                      <Link href={`/units/${unit.id}`}>{unit.id}</Link>
+                    </td>
+                    <td>{unit.title}</td>
+                    <td>{TYPE_LABEL[unit.type]}</td>
+                    <td>
+                      {unit.scope}
+                      {unit.domain ? ` · ${unit.domain}` : ""}
+                    </td>
+                    <td>
+                      <StatusChip status={unit.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </main>
   );
 }

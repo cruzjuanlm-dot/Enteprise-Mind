@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
-import { Geist_Mono, Source_Sans_3, Source_Serif_4 } from "next/font/google";
+import { Barlow_Condensed, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { LayoutMode } from "@/components/layout-mode";
 import { PrototypeBanner } from "@/components/prototype-banner";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
 
-const serif = Source_Serif_4({
-  subsets: ["latin"],
-  weight: ["400", "600"],
-  variable: "--font-serif",
-  display: "swap",
-});
-
-const ui = Source_Sans_3({
+const sans = IBM_Plex_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600"],
-  variable: "--font-ui",
+  variable: "--font-sans",
   display: "swap",
 });
 
-const mono = Geist_Mono({
+const display = Barlow_Condensed({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
+
+const mono = IBM_Plex_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
   variable: "--font-mono",
@@ -38,12 +39,13 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className={`${serif.variable} ${ui.variable} ${mono.variable}`}>
+      <body className={`${sans.variable} ${display.variable} ${mono.variable}`}>
+        <LayoutMode />
         <a className="skip" href="#content">
           Skip to content
         </a>
-        <PrototypeBanner />
         <SiteHeader />
+        <PrototypeBanner />
         <main id="content">
           <div className="frame stack">{children}</div>
         </main>

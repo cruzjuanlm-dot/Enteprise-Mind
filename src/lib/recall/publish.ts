@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { stringify } from "yaml";
 import { nextUnitId, unitRelativePath, type TypeCode } from "../frontmatter";
+import { appendLedgerSource } from "../knowledge-checks";
 import { appendTriage, type TriageClaim } from "../triage";
 import { writeUnitIndex } from "../unit-index";
 import { githubToken } from "./config";
@@ -150,6 +151,7 @@ export async function publishMeetingUnits(input: {
     title: claim.title,
   }));
   appendTriage(input.root, triageClaims);
+  appendLedgerSource(input.root, sourceId, input.meetingTitle);
   rememberUnits(input.root, [
     {
       id: conversationId,
