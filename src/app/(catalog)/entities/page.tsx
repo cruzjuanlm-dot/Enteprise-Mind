@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { EntityRegistry, type RegistryRow } from "@/components/entity-registry";
 import { entityAttributes, loadEntities } from "@/lib/entity-read";
 import { isPublicSupabaseConfigured } from "@/lib/env";
-import { ENTITY_LABEL, ENTITY_TYPES, loadDeclarations, loadSeedEntities, type EntityType } from "@/lib/ontology";
+import { ENTITY_LABEL, loadDeclarations, loadSeedEntities, type EntityType } from "@/lib/ontology";
 
 export const metadata = {
   title: "Entities · Flux",
@@ -16,21 +17,27 @@ export default async function EntitiesPage() {
   const names = new Map(loadSeedEntities().map((entity) => [entity.id, entity.name]));
   for (const entity of data.entities) names.set(entity.id, entity.name);
 
+  const rows: RegistryRow[] = data.entities.map((entity) => ({
+    id: entity.id,
+    name: entity.name,
+    type: entity.type,
+    typeLabel: ENTITY_LABEL[entity.type as EntityType] ?? entity.type,
+    summary: entity.summary,
+    attributes: entityAttributes(entity),
+  }));
+
   return (
-    <main className="grid gap-6">
-      <section className="panel p-6">
-        <p className="text-sm uppercase tracking-[0.16em] text-[var(--green)]">Hearthline Instruments</p>
-        <h1 className="mt-2 text-4xl">Entities</h1>
-        <p className="mt-4 max-w-2xl text-[var(--muted)]">
-          Git is the authority for knowledge units. Postgres holds entity rows. Each type declares which one is the
-          source of truth, and which way a later sync will copy. This page does not run that sync.
-        </p>
-        <p className="mt-3 text-sm text-[var(--muted)]">
-          Showing {data.source === "supabase" ? "Supabase" : "the committed seed"}.{" "}
-          <Link href="/catalog">Back to the catalog</Link>
-        </p>
-        {data.note ? <p className="mt-3 text-sm">{data.note}</p> : null}
-      </section>
+    <main>
+      <header className="page-heading">
+        <div>
+          <h2>Registry</h2>
+          <p>
+            Git is the authority for knowledge units. Postgres holds entity rows. Each type declares which one is the source of truth, and which way a later sync will copy. This page does not run that sync. Showing {data.source === "supabase" ? "Supabase" : "the committed seed"}.{" "}
+            <Link href="/catalog">Catalog</Link>
+          </p>
+        </div>
+      </header>
+      {data.note ? <p className="notice">{data.note}</p> : null}
 
       <section className="panel overflow-x-auto p-5">
         <h2 className="text-2xl">System of record</h2>
@@ -67,33 +74,7 @@ export default async function EntitiesPage() {
         </table>
       </section>
 
-      {ENTITY_TYPES.map((type) => {
-        const items = data.entities.filter((entity) => entity.type === type);
-        return (
-          <section key={type} className="grid gap-3">
-            <h2 className="text-3xl">{ENTITY_LABEL[type as EntityType]}</h2>
-            {items.length === 0 ? (
-              <p className="panel p-4 text-sm text-[var(--muted)]">No rows.</p>
-            ) : (
-              items.map((entity) => (
-                <article key={entity.id} id={entity.id} className="panel scroll-mt-6 p-4">
-                  <h3 className="text-2xl">{entity.name}</h3>
-                  <p className="mt-1 text-sm text-[var(--muted)]">{entity.id}</p>
-                  <p className="mt-3">{entity.summary}</p>
-                  <dl className="mt-3 grid gap-1 text-sm">
-                    {entityAttributes(entity).map((attribute) => (
-                      <div key={attribute.label} className="grid grid-cols-[9rem_1fr] gap-2">
-                        <dt className="text-[var(--muted)]">{attribute.label}</dt>
-                        <dd>{attribute.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </article>
-              ))
-            )}
-          </section>
-        );
-      })}
+      <EntityRegistry rows={rows} />
 
       <section className="grid gap-3">
         <h2 className="text-3xl">Relationships</h2>

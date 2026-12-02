@@ -32,10 +32,10 @@ export function ReadinessRadar({ axes }: { axes: ReadinessAxis[] }) {
         const [x, y] = point(index, RADIUS);
         return <line key={axis.axis} x1={CX} y1={CY} x2={x} y2={y} stroke="#cbd5e1" />;
       })}
-      <polygon points={data} fill="#ccfbf1" stroke="#0f766e" strokeWidth="2" />
+      <polygon points={data} fill="#f6ebe3" stroke="#c45c26" strokeWidth="2" />
       {axes.map((axis, index) => {
         const [x, y] = point(index, (axis.score / 5) * RADIUS);
-        return <circle key={axis.axis} cx={x} cy={y} r="4" fill="#0f766e" />;
+        return <circle key={axis.axis} cx={x} cy={y} r="4" fill="#c45c26" />;
       })}
       {axes.map((axis, index) => {
         const angle = -Math.PI / 2 + (index * 2 * Math.PI) / 5;

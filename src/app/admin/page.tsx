@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { cookies } from "next/headers";
 import { ADMIN_COOKIE } from "@/lib/admin/gate";
 import { buildAdminView, SEEDED_ADMIN_BOTS, type AdminBotRow } from "@/lib/admin/view";
@@ -72,16 +74,20 @@ export default async function AdminPage({
   }
 
   return (
-    <main className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl">Hearthline Instruments</h1>
+    <main className="stack">
+      <header className="page-heading">
+        <div>
+          <h2>Triage, change log, and tokens</h2>
+          <p>Hearthline Instruments. The change log is append-only. Tokens are issued for one subscriber and shown as a prefix plus the last four characters.</p>
+        </div>
         <form action="/api/admin/session" method="post">
           <input type="hidden" name="intent" value="signout" />
           <button className="btn secondary" type="submit">
             Sign out
           </button>
         </form>
-      </div>
+      </header>
+      <ControlNotes />
       <Section title="Workspaces">
         <WorkspaceList rows={view.workspaces} />
       </Section>
@@ -408,16 +414,16 @@ async function DemoAdmin() {
   const people = seededSubscribers();
   const tokens = await demoTokenRows();
   return (
-    <main className="page">
-      <header className="page-head">
+    <main>
+      <header className="page-heading">
         <div>
-          <h1>Admin</h1>
-          <p className="lede">
-            Demo fixture for Hearthline Instruments. The admin secret is unset, so this is not the live gate. Token
-            hashes are not shown. Issuing a token needs the admin secret and the token pepper. This list does not issue one.
+          <h2>Triage, change log, and tokens</h2>
+          <p>
+            Demo fixture for Hearthline Instruments. The admin secret is unset, so this is not the live gate. Token hashes are not shown. Issuing a token needs the admin secret and the token pepper. This list does not issue one.
           </p>
         </div>
       </header>
+      <ControlNotes />
       <Section title="Settings">
         <SettingsList />
       </Section>
@@ -449,6 +455,43 @@ async function DemoAdmin() {
       </Section>
     </main>
   );
+}
+
+function ControlNotes() {
+  const change = readControl("_control/change-logs/change-log-2026.md");
+  const triage = readControl("_control/triage.md");
+  return (
+    <div className="split-panels">
+      <section className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Change log</h2>
+            <p>Structural notes. Unit edits stay in git history.</p>
+          </div>
+        </div>
+        <div className="panel-body">
+          <pre className="mono control-note">{change}</pre>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-heading">
+          <div>
+            <h2>Triage</h2>
+            <p>Claims that did not become a unit.</p>
+          </div>
+        </div>
+        <div className="panel-body">
+          <pre className="mono control-note">{triage}</pre>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function readControl(relative: string): string {
+  const absolute = path.join(process.cwd(), relative);
+  if (!fs.existsSync(absolute)) return "No note is filed.";
+  return fs.readFileSync(absolute, "utf8").trim();
 }
 
 function SettingsList() {

@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { RefreshWhilePending } from "@/components/refresh";
 import { ReviewDecision } from "@/components/review-decision";
+import { StatusChip } from "@/components/status-chip";
 import { UnitPanel } from "@/components/unit-panel";
 import { canIngest, canReviewUnit } from "@/lib/authz";
+import { captureQueue } from "@/lib/hearthline-fixtures";
 import { errorText, UNIT_LABEL } from "@/lib/present";
 import { getContext } from "@/lib/session";
 
@@ -16,12 +18,100 @@ export default async function ReviewPage({
   const params = await searchParams;
   const { actor, repo } = await getContext();
   if (!actor) {
+    const sample = captureQueue();
+    const lead = sample[0];
     return (
-      <main className="page" aria-labelledby="review-heading">
-        <h1 id="review-heading">Review queue</h1>
-        <p className="lede">
-          <Link href="/login">Sign in</Link> to see proposed units.
-        </p>
+      <main aria-labelledby="review-heading">
+        <header className="page-heading">
+          <div>
+            <h2 id="review-heading">Capture</h2>
+            <p>
+              This is the Hearthline sample queue. It is not stored. <Link href="/login">Sign in</Link> to review a live proposal.
+            </p>
+          </div>
+        </header>
+        <div className="capture">
+          {lead ? (
+            <article className="panel">
+              <div className="panel-body stack">
+                <div className="cluster">
+                  <StatusChip status={lead.status} />
+                  <StatusChip status="Sample" />
+                  <span className="meta mono">{lead.id}</span>
+                </div>
+                <h2>{lead.title}</h2>
+                <h3 className="label">Statement</h3>
+                <p>{lead.statement}</p>
+                <h3 className="label">Source file</h3>
+                <p className="mono">{lead.sourceFile}</p>
+                <dl className="fields">
+                  <div>
+                    <dt>Meeting</dt>
+                    <dd>{lead.meeting}</dd>
+                  </div>
+                  <div>
+                    <dt>Meeting date</dt>
+                    <dd className="mono">{lead.meetingDate}</dd>
+                  </div>
+                  <div>
+                    <dt>Department</dt>
+                    <dd>{lead.department}</dd>
+                  </div>
+                  <div>
+                    <dt>Source</dt>
+                    <dd className="mono">{lead.sourceId.slice(0, 19)}…</dd>
+                  </div>
+                  <div>
+                    <dt>Project</dt>
+                    <dd>
+                      {lead.project} · <span className="mono">{lead.projectId}</span>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Supersedes</dt>
+                    <dd>None</dd>
+                  </div>
+                </dl>
+                <p className="note" data-tone="warning">
+                  Unknown fields stay unknown. Accept would publish a governed unit. Reject would keep it out. Neither runs the task. These buttons are off because this row is a sample.
+                </p>
+                <div className="cluster">
+                  <button className="btn" type="button" disabled>
+                    Accept
+                  </button>
+                  <button className="btn danger" type="button" disabled>
+                    Reject
+                  </button>
+                </div>
+              </div>
+            </article>
+          ) : null}
+          <aside className="panel" aria-labelledby="sample-queue-heading">
+            <div className="panel-heading">
+              <div>
+                <h2 id="sample-queue-heading">Capture queue</h2>
+                <p>Proposed and unresolved sample items.</p>
+              </div>
+            </div>
+            {sample.length === 0 ? (
+              <div className="empty-state">
+                <p>Nothing is waiting in the sample queue.</p>
+              </div>
+            ) : (
+              <ul className="queue">
+                {sample.map((item) => (
+                  <li key={item.id}>
+                    <div>
+                      <span className="queue-title">{item.title}</span>
+                      <span className="meta mono">{item.id}</span>
+                    </div>
+                    <StatusChip status={item.status} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </aside>
+        </div>
       </main>
     );
   }
@@ -46,12 +136,12 @@ export default async function ReviewPage({
   const projectName = (projectId: string | null) => projects.find((project) => project.id === projectId)?.name ?? null;
 
   return (
-    <main className="page" aria-labelledby="review-heading">
+    <main aria-labelledby="review-heading">
       <RefreshWhilePending pending={pending} />
-      <header className="page-head">
+      <header className="page-heading">
         <div>
-          <h1 id="review-heading">Review queue</h1>
-          <p className="lede">
+          <h2 id="review-heading">Capture</h2>
+          <p>
             Proposed units stay out of shared context until you accept or reject them. Job status stays on{" "}
             <Link href="/jobs">Jobs</Link>. Ready for review is not the same as accepted.
           </p>
@@ -88,43 +178,29 @@ export default async function ReviewPage({
       </p>
 
       {units.length === 0 ? (
-        <section className="panel stack-tight">
-          <h2>{pending ? "Extraction is running" : `No ${state} units`}</h2>
-          {pending ? (
-            <p>Proposals appear here when extraction finishes. Nothing is shared until you review it.</p>
-          ) : canSubmit ? (
-            <p>
-              {state === "proposed" ? (
-                <>
-                  <Link href="/ingest">Submit the fixture transcript</Link> to create proposals. The reader leaves
-                  unstated owners, systems, and dates unknown.
-                </>
-              ) : (
-                "Rejected proposals stay out of shared context. None are stored for this account."
-              )}
-            </p>
-          ) : (
-            <p>This role does not receive proposed units. Open a project to read accepted context.</p>
-          )}
+        <section className="panel">
+          <div className="empty-state">
+            <h2>{pending ? "Extraction is running" : `No ${state} units`}</h2>
+            {pending ? (
+              <p>Proposals appear here when extraction finishes. Nothing is shared until you review it.</p>
+            ) : canSubmit ? (
+              <p>
+                {state === "proposed" ? (
+                  <>
+                    <Link href="/ingest">Submit the fixture transcript</Link> to create proposals. The reader leaves
+                    unstated owners, systems, and dates unknown.
+                  </>
+                ) : (
+                  "Rejected proposals stay out of shared context. None are stored for this account."
+                )}
+              </p>
+            ) : (
+              <p>This role does not receive proposed units. Open a project to read accepted context.</p>
+            )}
+          </div>
         </section>
       ) : (
-        <>
-          <ol className="queue">
-            {units.map((unit) => (
-              <li key={unit.id}>
-                <Link
-                  href={state === "rejected" ? `/review?state=rejected&unit=${unit.id}` : `/review?unit=${unit.id}`}
-                  aria-current={selected?.id === unit.id ? "true" : undefined}
-                >
-                  <span className="queue-title">{unit.title}</span>
-                  <span className="meta">
-                    {UNIT_LABEL[unit.unitType]} · {projectName(unit.projectId) ?? "Unassigned"} ·{" "}
-                    {state === "rejected" ? "Rejected" : "Proposed"}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ol>
+        <div className="capture">
           {selected ? (
             <UnitPanel
               unit={selected}
@@ -147,7 +223,31 @@ export default async function ReviewPage({
               }
             />
           ) : null}
-        </>
+          <aside className="panel" aria-labelledby="live-queue-heading">
+            <div className="panel-heading">
+              <div>
+                <h2 id="live-queue-heading">Capture queue</h2>
+                <p>Order: as extracted.</p>
+              </div>
+            </div>
+            <ol className="queue">
+              {units.map((unit) => (
+                <li key={unit.id}>
+                  <Link
+                    href={state === "rejected" ? `/review?state=rejected&unit=${unit.id}` : `/review?unit=${unit.id}`}
+                    aria-current={selected?.id === unit.id ? "true" : undefined}
+                  >
+                    <span className="queue-title">{unit.title}</span>
+                    <span className="meta">
+                      {UNIT_LABEL[unit.unitType]} · {projectName(unit.projectId) ?? "Unassigned"} ·{" "}
+                      {state === "rejected" ? "Rejected" : "Proposed"}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        </div>
       )}
     </main>
   );

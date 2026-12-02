@@ -47,7 +47,7 @@ export function ValueCycleExplorer() {
             }
           }}
         >
-          {item.group === "turn" ? `${index + 1}. ${item.name}` : item.name}
+          {item.name}
         </button>
       );
     });

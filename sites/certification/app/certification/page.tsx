@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
+import { ProgramCard } from "@/components/program-card";
 import { assertCatalog, getCourse, getTiers } from "@/lib/catalog";
 
 export const metadata: Metadata = {
@@ -13,32 +14,26 @@ export default function CertificationPage() {
   return (
     <>
       <PageHeader
-        kicker="Marks · Proposed"
         title="Certification"
-        lede="Five proposed tiers. Fees to be announced. The Certification Board issues the mark. A trainer does not. Nothing on this site is a credential you can hold."
+        lede="Five proposed tiers. The Certification Board issues the mark. A trainer does not. Nothing on this site is a credential you can hold."
       />
-      <ul className="tier-list">
+      <div className="program-grid">
         {tiers.map((tier) => {
           const course = getCourse(tier.courseSlug);
           return (
-            <li key={tier.slug}>
-              <div className="tier-head">
-                <h2>{tier.name}</h2>
-                <Link className="details-link" href={`/certification/${tier.slug}`}>
-                  Details
-                </Link>
-              </div>
-              <dl className="aligned-meta">
-                <dt>Level</dt>
-                <dd>{course ? course.level : "Missing"}</dd>
-                <dt>Renewal</dt>
-                <dd className="nums">{tier.term}</dd>
-              </dl>
-              <p>{tier.audience}</p>
-            </li>
+            <ProgramCard
+              key={tier.slug}
+              title={tier.name}
+              summary={tier.audience}
+              duration={tier.term}
+              tier={course ? course.level : tier.name}
+              outcome={course?.outcomes[0] ?? tier.audience}
+              href={`/certification/${tier.slug}`}
+              action="Read the tier"
+            />
           );
         })}
-      </ul>
+      </div>
       <section className="stack-tight">
         <h2>Fees</h2>
         <p>To be announced. No tier has a price in this draft.</p>

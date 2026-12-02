@@ -20,7 +20,6 @@ export default function ImplementPage() {
         {phases.map((phase) => (
           <li key={phase.slug}>
             <Link href={`/implement/${phase.slug}`}>
-              <span className="path-num">0{phase.number}</span>
               <span>
                 <strong>{phase.name}</strong>
                 <span className="path-summary">{phase.summary}</span>

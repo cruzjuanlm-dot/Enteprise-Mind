@@ -4,6 +4,12 @@ import path from "node:path";
 import { parse } from "yaml";
 import { deniedTerms } from "./denylist";
 import { asDomain, asOptionalString, asStringList, parseFrontmatter, parseUnitId, projectSlug } from "./frontmatter";
+import {
+  appendOnlyWorkingTree,
+  ledgerMismatchMessages,
+  readLedgerText,
+  sequenceGapMessages,
+} from "./knowledge-checks";
 import { ENTITY_TYPES, entityTypeFromId, ID_PREFIX, type EntityType } from "./ontology";
 import { renderRoutingIndex, type UnitIndexEntry } from "./unit-index";
 
@@ -276,6 +282,21 @@ export function validateRepository(root: string): Issue[] {
   if (fs.existsSync(triagePath) && containsTranscript(fs.readFileSync(triagePath, "utf8"))) {
     issues.push({ file: "_control/triage.md", message: "Transcript text is not kept in the repository." });
   }
+
+  const sequenceItems = parsedUnits.flatMap((unit) => {
+    const id = typeof unit.data.id === "string" ? unit.data.id : "";
+    const parsed = id ? parseUnitId(id) : null;
+    if (!parsed) return [];
+    return [{ project: parsed.projectSlug, source: parsed.sourceShort, type: parsed.type, seq: Number(parsed.seq) }];
+  });
+  for (const message of sequenceGapMessages(sequenceItems)) {
+    issues.push({ file: "projects", message });
+  }
+  const sourceIds = parsedUnits.flatMap((unit) => (typeof unit.data.source_id === "string" ? [unit.data.source_id] : []));
+  for (const message of ledgerMismatchMessages(sourceIds, readLedgerText(root))) {
+    issues.push({ file: "_control/ledgers", message });
+  }
+  for (const issue of appendOnlyWorkingTree(root)) issues.push(issue);
 
   assertSeedSql(root, entityIds, relationshipIds, unitIds, issues);
   assertMigration(root, issues);
