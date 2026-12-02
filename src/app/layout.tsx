@@ -6,7 +6,7 @@ const sans = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swa
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Enterprise Mind",
+  title: "Flux",
   description:
     "Review proposed decisions and tasks before they become shared context, and browse the governed knowledge catalog.",
 };

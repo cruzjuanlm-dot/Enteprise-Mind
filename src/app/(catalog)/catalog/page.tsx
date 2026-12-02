@@ -5,7 +5,7 @@ import { DOMAINS, DOMAIN_ROUTE, TYPE_BLURB, TYPE_CODES, TYPE_LABEL } from "@/lib
 export const dynamic = "force-static";
 
 export const metadata = {
-  title: "Catalog · Enterprise Mind",
+  title: "Catalog · Flux",
   description: "Governed Hearthline knowledge units, one file per unit.",
 };
 

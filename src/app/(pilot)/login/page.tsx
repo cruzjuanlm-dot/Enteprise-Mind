@@ -4,7 +4,7 @@ import { PendingForm } from "@/components/pending-form";
 import { FIXTURES, LOCAL_ACCOUNTS } from "@/lib/fixtures";
 import { getContext } from "@/lib/session";
 
-export const metadata = { title: "Sign in · Enterprise Mind" };
+export const metadata = { title: "Sign in · Flux" };
 
 export default async function LoginPage() {
   const { actor, mode, repo } = await getContext();

@@ -95,7 +95,7 @@ export function AppFrame({
       <header className="topbar">
         <div className="brand" inert={open ? true : undefined}>
           <Link href="/" className="brand-name">
-            Enterprise Mind
+            Flux
           </Link>
           <p className="meta">{scope}</p>
           {note ? <p className="meta">{note}</p> : null}

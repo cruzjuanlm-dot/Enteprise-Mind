@@ -1,4 +1,4 @@
-# Enterprise Mind
+# Flux
 
 Pilot slice for turning a transcript into proposed decisions and tasks, then accepting or rejecting them before they become shared context. The interface follows [DESIGN.md](DESIGN.md).
 
@@ -86,7 +86,7 @@ Admins see the tenant. Reviewers see assigned projects, source transcripts for t
 
 ## Knowledge catalog
 
-A second slice stores governed writing in git and entity rows for a fictional company, Hearthline Instruments. The repository name, the Vercel project, and the Enterprise Mind title are unchanged.
+A second slice stores governed writing in git and entity rows for a fictional company, Hearthline Instruments. The repository name and the Vercel project are unchanged.
 
 - `INDEX.md` is routing only. `npm run build-unit-index` regenerates it and the gitignored ledger `_control/ledgers/unit-index.json`.
 - `ontology/entities/*.schema.json` declares each entity type, its `x-source-of-truth` (`git`, `db`, or `both`), and the one-way `x-mirror-direction` a later sync would use. That sync is not built.
@@ -149,7 +149,7 @@ Signed-in Hearthline subscribers create, list, and revoke their own tokens at `/
 }
 ```
 
-The client must accept both `application/json` and `text/event-stream`. Claude Desktop and Cursor use the same URL and bearer header for a remote MCP server. The token is created in Enterprise Mind. Do not paste a real token into git.
+The client must accept both `application/json` and `text/event-stream`. Claude Desktop and Cursor use the same URL and bearer header for a remote MCP server. The token is created in Flux. Do not paste a real token into git.
 
 ## Not in this slice
 

@@ -1,5 +1,5 @@
 export const site = {
-  name: "Flux",
+  name: "Value Cycle Framework Certification",
   version: "0.1",
   status: "Draft" as const,
   updated: "2026-11-26T00:00:00Z",

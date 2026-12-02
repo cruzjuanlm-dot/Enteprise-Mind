@@ -182,7 +182,7 @@ function renderTokenOnce(
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Enterprise Mind</title>
+  <title>Flux</title>
   <style>
     body { margin: 0; font-family: "Avenir Next", "Segoe UI", sans-serif; background: #f3efe6; color: #1d1a15; }
     main { max-width: 40rem; margin: 0 auto; padding: 1.25rem; }
@@ -193,7 +193,7 @@ function renderTokenOnce(
 <body>
   <main>
     <h1>Copy this token now</h1>
-    <p>This is the only time the token is shown. Enterprise Mind stores a hash, the prefix, and the last four characters.</p>
+    <p>This is the only time the token is shown. Flux stores a hash, the prefix, and the last four characters.</p>
     <code>${escapeHtml(plaintext)}</code>
     <p>Prefix ${escapeHtml(metadata.prefix)} · last four ${escapeHtml(metadata.last4)} · scopes ${escapeHtml(scopes)}</p>
     <p><a href="${back.href}">${escapeHtml(back.label)}</a></p>

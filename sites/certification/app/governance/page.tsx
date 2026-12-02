@@ -47,9 +47,10 @@ export default function GovernancePage() {
             CC BY 4.0
           </a>
           . You may copy it and adapt it, with attribution. The marks are not in that license.
-          Flux used as a credential, the tier titles used as a credential, and the credential ids
-          are controlled by the Certification Board. Teaching the terms is allowed. Issuing a
-          mark is not, unless the Board has licensed the examination.
+          Value Cycle Framework Certification used as a credential, the tier titles used as a
+          credential, and the credential ids are controlled by the Certification Board. Teaching
+          the terms is allowed. Issuing a mark is not, unless the Board has licensed the
+          examination.
         </p>
         <p className="lede">
           The Flux tool is a separate work. Using it does not grant a mark. Holding a mark does

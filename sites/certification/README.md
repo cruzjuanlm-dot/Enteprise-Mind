@@ -1,4 +1,4 @@
-# Flux certification
+# Value Cycle Framework Certification
 
 Public prototype for the Flux standard and its certifications. The text is open. The marks are controlled. The Flux tool, in the root of this repository, is the register and the proof of concept.
 

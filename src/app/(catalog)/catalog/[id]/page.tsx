@@ -14,7 +14,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const unit = listUnits().find((item) => item.id === id);
-  return { title: unit ? `${unit.title} · Enterprise Mind` : "Unit · Enterprise Mind" };
+  return { title: unit ? `${unit.title} · Flux` : "Unit · Flux" };
 }
 
 export default async function UnitPage({ params }: { params: Promise<{ id: string }> }) {

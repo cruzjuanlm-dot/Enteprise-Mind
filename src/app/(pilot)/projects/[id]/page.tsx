@@ -7,9 +7,9 @@ import { getContext } from "@/lib/session";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const { actor, repo } = await getContext();
-  if (!actor) return { title: "Project · Enterprise Mind" };
+  if (!actor) return { title: "Project · Flux" };
   const project = await repo.visibleProject(actor, id);
-  return { title: project ? `${project.name} · Enterprise Mind` : "Project · Enterprise Mind" };
+  return { title: project ? `${project.name} · Flux` : "Project · Flux" };
 }
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {

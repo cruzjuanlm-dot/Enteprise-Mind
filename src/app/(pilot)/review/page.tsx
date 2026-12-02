@@ -6,7 +6,7 @@ import { canIngest, canReviewUnit } from "@/lib/authz";
 import { errorText, UNIT_LABEL } from "@/lib/present";
 import { getContext } from "@/lib/session";
 
-export const metadata = { title: "Review queue · Enterprise Mind" };
+export const metadata = { title: "Review queue · Flux" };
 
 export default async function ReviewPage({
   searchParams,
