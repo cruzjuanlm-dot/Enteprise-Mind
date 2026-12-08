@@ -25,7 +25,7 @@ npm run dev
 
 If the Supabase variables are empty, the app uses an in-memory stand-in and a local sign-in screen. That stand-in is for development only. It is refused when `VERCEL_ENV=production`.
 
-Open `http://localhost:3000` with no secrets. The Hearthline Instruments demo is the knowledge tree. Search is `/search`. Paste or upload a transcript at `/compile`. The rules reader proposes units and does not keep the transcript. Approve, edit, or reject them at `/proposals`. An approved unit shows in the tree. Promote sets `scope: company` and a `domain`. Meetings at `/meetings` walks a mocked Recall sequence. Admin at `/admin` lists demo token metadata and settings when `FLUX_ADMIN_SECRET` is unset. The pilot queue is still at `/review` after a fixture sign-in.
+Open `http://localhost:3000` with no secrets. The Hearthline Instruments demo is the knowledge tree. Search is `/search`. Paste or upload a transcript at `/compile`. The rules reader proposes units and does not keep the transcript. Approve, edit, or reject them at `/proposals`. An approved unit is written under `projects/{id}/units/` and shows in the tree. Promote sets `scope: company` and a `domain` on that same file. Meetings at `/meetings` walks a mocked Recall sequence. Admin at `/admin` lists demo token metadata and settings when `FLUX_ADMIN_SECRET` is unset. The pilot queue is still at `/review` after a fixture sign-in.
 
 The local sign-in fixtures are `reviewer@local.test`, `member@local.test`, `admin@local.test`, and `outsider@local.test`. They are not accounts and they disappear when Supabase Auth is configured.
 
@@ -54,7 +54,8 @@ Copy `.env.example` and set values only in a local untracked env file or in the 
 | `FLUX_BOTS_AUTH_SECRET` | Required on `POST /api/bots` for the internal caller. Callers send `Authorization: Bearer` |
 | `FLUX_TOKEN_PEPPER` | Required to create or verify a personal `flux_` token. Server only. HMAC key |
 | `FLUX_ADMIN_SECRET` | Required for `/admin`. Missing secret fails closed |
-| `GITHUB_TOKEN` or `FLUX_GITHUB_TOKEN` | Optional. Opens a draft pull request for meeting notes |
+| `GITHUB_TOKEN` or `FLUX_GITHUB_TOKEN` | Optional. Opens a draft pull request for meeting notes and for desk approvals. On a read-only host this is how an approved unit is saved |
+| `GITHUB_REPOSITORY` | Optional `owner/name`. Used with the token above. A GitHub `origin` remote is the fallback |
 | `LLM_ENABLED` | Leave empty or `false`. Meeting extraction does not call a model |
 
 The service role bypasses row level security. Application pages and review actions use the signed-in user session. The meeting bot uses the service role only when Supabase mode is on, and only on the server, because meeting tables are select-only for anonymous and signed-in users. Do not expose the service role key to the browser. A missing required variable fails closed.
@@ -111,7 +112,7 @@ Recall posts lifecycle events to `/api/webhooks/recall`. The route checks the ra
 
 On `transcript.done` the job reads `GET /api/v1/transcript/{id}/` from the regional origin, downloads `data.download_url` only when the host is listed in `RECALL_DOWNLOAD_HOSTS`, and runs the rule-based extractor. It writes one source-summary unit and one decision unit per decision under `projects/{id}/units/`. A claim that does not become a unit is appended to `_control/triage.md` without transcript text. It then discards the transcript. The artifact row keeps a sha256, a segment count, speaker labels, and pointers. The same transcript hash does not write a second set of units.
 
-When `GITHUB_TOKEN` or `FLUX_GITHUB_TOKEN` is set (and `GITHUB_REPOSITORY` or a GitHub origin remote identifies the repo), those units open a draft pull request. Otherwise they are written to the working tree.
+When `GITHUB_TOKEN` or `FLUX_GITHUB_TOKEN` is set (and `GITHUB_REPOSITORY` or a GitHub origin remote identifies the repo), those units open a draft pull request. Otherwise they are written to the working tree. Desk approval uses the same writer. Approving a proposal, or promoting a unit to company scope, writes `projects/{id}/units/{ProjectID}-{SourceIDShort}-{TypeCode}-{Seq}.md`, refreshes `INDEX.md`, and appends the source id to the ledger. The same source and unit are not written twice. A read-only filesystem, such as Vercel, cannot write the working tree. With a token it opens the draft pull request instead. With no token it returns a visible error and does not pretend the unit was saved. The file stores the source id and the unit, not the transcript.
 
 Subscribe the webhook to `bot.joining_call`, `bot.in_waiting_room`, `bot.in_call_not_recording`, `bot.recording_permission_allowed`, `bot.recording_permission_denied`, `bot.in_call_recording`, `bot.call_ended`, `bot.done`, `bot.fatal`, `recording.done`, `transcript.done`, and `transcript.failed`. This repository does not register that webhook.
 

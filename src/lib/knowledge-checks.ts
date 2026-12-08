@@ -109,19 +109,32 @@ export function appendOnlyWorkingTree(root: string): { file: string; message: st
   });
 }
 
-export function appendLedgerSource(root: string, sourceId: string, note: string, day = new Date().toISOString().slice(0, 10)): void {
+const LEDGER_HEADER = "# Ledger 2026\n\nAppend-only. One line per structural note. Do not paste a transcript.\n";
+
+export function currentLedgerName(root: string): string {
   const directory = path.join(root, "_control/ledgers");
-  fs.mkdirSync(directory, { recursive: true });
+  if (!fs.existsSync(directory)) return "ledger-2026.md";
   const names = fs
     .readdirSync(directory)
     .filter((name) => name.startsWith("ledger-") && name.endsWith(".md"))
     .sort();
-  const filename = names.at(-1) ?? "ledger-2026.md";
-  const absolute = path.join(directory, filename);
-  const current = fs.existsSync(absolute)
-    ? fs.readFileSync(absolute, "utf8")
-    : "# Ledger 2026\n\nAppend-only. One line per structural note. Do not paste a transcript.\n";
-  if (current.includes(sourceId)) return;
+  return names.at(-1) ?? "ledger-2026.md";
+}
+
+export function ledgerTextWithSource(current: string, sourceId: string, note: string, day: string): string {
+  const base = current.length > 0 ? current : LEDGER_HEADER;
+  if (base.includes(sourceId)) return base;
   const line = `- ${day}: Processed \`${sourceId}\`. ${note}\n`;
-  fs.writeFileSync(absolute, current.endsWith("\n") ? `${current}${line}` : `${current}\n${line}`);
+  return base.endsWith("\n") ? `${base}${line}` : `${base}\n${line}`;
+}
+
+export function appendLedgerSource(root: string, sourceId: string, note: string, day = new Date().toISOString().slice(0, 10)): void {
+  const directory = path.join(root, "_control/ledgers");
+  fs.mkdirSync(directory, { recursive: true });
+  const filename = currentLedgerName(root);
+  const absolute = path.join(directory, filename);
+  const current = fs.existsSync(absolute) ? fs.readFileSync(absolute, "utf8") : "";
+  const next = ledgerTextWithSource(current, sourceId, note, day);
+  if (next === current) return;
+  fs.writeFileSync(absolute, next);
 }
