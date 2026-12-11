@@ -30,6 +30,6 @@ Create a separate Vercel project from this Git repository.
 - Build command: `npm run build`
 - Output: the default Next.js output. Do not set a static export.
 
-This directory has its own PostCSS config so the build does not pick up the root app's Tailwind setup, and `outputFileTracingRoot` stays inside `sites/certification`.
+This directory has its own PostCSS config so the build does not pick up the root app's Tailwind setup, and `outputFileTracingRoot` stays inside `sites/certification`. Fonts are the SIL OFL files in `fonts/`, loaded with `next/font/local`, so the production build does not call Google Fonts.
 
 No environment variables are required. Do not copy the root app's Supabase keys or other secrets into this project. Credential lookup is a fixed fictional sample, not a database.
