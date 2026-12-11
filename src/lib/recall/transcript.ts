@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { extractDeterministic } from "../extract";
+import { describeKnowledgeUnitInstructions, type InstructionSource } from "../knowledge/instructions";
 
 export type TranscriptSegment = {
   speaker: string;
@@ -49,6 +50,26 @@ export type UnresolvedClaim = {
   kind: string;
   title: string;
 };
+
+/**
+ * Loads the custodian instructions, then runs the rules reader.
+ * The prompt is not sent to a model. Meeting extraction stays rule-based.
+ */
+export function runMeetingExtraction(
+  text: string,
+  env: NodeJS.ProcessEnv = process.env,
+  session?: string | null,
+): {
+  source: InstructionSource;
+  instructions: string;
+  notes: ReturnType<typeof extractMeetingNotes>;
+} {
+  const described = describeKnowledgeUnitInstructions(session === undefined ? { env } : { env, session });
+  if (!/discard the raw transcript/i.test(described.instructions) || !/source id/i.test(described.instructions)) {
+    throw new Error("instructions_rejected");
+  }
+  return { source: described.source, instructions: described.instructions, notes: extractMeetingNotes(text) };
+}
 
 export function extractMeetingNotes(text: string): {
   actions: MeetingNote[];

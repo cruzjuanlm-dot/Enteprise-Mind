@@ -56,6 +56,7 @@ Copy `.env.example` and set values only in a local untracked env file or in the 
 | `FLUX_ADMIN_SECRET` | Required for `/admin`. Missing secret fails closed |
 | `GITHUB_TOKEN` or `FLUX_GITHUB_TOKEN` | Optional. Opens a draft pull request for meeting notes |
 | `LLM_ENABLED` | Leave empty or `false`. Meeting extraction does not call a model |
+| `FLUX_KNOWLEDGE_UNIT_INSTRUCTIONS` | Optional. Replaces the Flux Knowledge Custodian spec for extraction. Unset uses `src/lib/knowledge/instructions.ts` |
 
 The service role bypasses row level security. Application pages and review actions use the signed-in user session. The meeting bot uses the service role only when Supabase mode is on, and only on the server, because meeting tables are select-only for anonymous and signed-in users. Do not expose the service role key to the browser. A missing required variable fails closed.
 
@@ -97,7 +98,7 @@ A second slice stores governed writing in git and entity rows for a fictional co
 - `comps/<id>/COMP.md` groups units for one reading.
 - `npm run validate-units` checks frontmatter, the type code in the id, scope, domain on company units, acceptance on requirements, one unit per file, `PROJECT_CONTEXT.md`, entity ids, transcript-shaped text, and a name denylist. GitHub Actions runs the same command.
 - `/catalog` and `/catalog/[id]` are static pages. `/entities` reads Supabase when `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set, and otherwise renders the seed JSON.
-- Apply local migrations in timestamp order: `20261108120000_core.sql`, `20261123120000_entities.sql`, `20261124120000_meetings.sql`, `20261125120000_admin_tokens.sql`, then `20261126120000_unit_refs_projection.sql`. `public.projects` is the pilot table. Catalog projects live in `public.entity_projects`. Do not apply these files to a hosted project.
+- Apply local migrations in timestamp order: `20261108120000_core.sql`, `20261123120000_entities.sql`, `20261124120000_meetings.sql`, `20261125120000_admin_tokens.sql`, then `20261126120000_unit_refs_projection.sql`. Later files `20261201120000_expose_flux_schema.sql` and `20261201120100_flux_trigger_search_path.sql` follow. `20261211120000_meeting_workspace.sql` adds a nullable `workspace_id` on `flux.meetings` for the Google Meet form. Apply that file locally only after it is approved. Meetings still save when no workspace is chosen, because the column is omitted until then. `public.projects` is the pilot table. Catalog projects live in `public.entity_projects`. Do not apply these files to a hosted project.
 
 `20261108120000_core.sql` still creates `public.transcripts` and, when Storage exists, a private `transcript-payloads` bucket. That contradicts zero retention. Those objects are unchanged here.
 
@@ -106,6 +107,10 @@ A second slice stores governed writing in git and entity rows for a fictional co
 ## Meeting bot
 
 `POST /api/bots` sends a Recall Create Bot request. An internal caller sends `Authorization: Bearer` with `FLUX_BOTS_AUTH_SECRET`. A subscriber token that starts with `flux_` is also accepted when it includes the `meetings:write` scope. The server calls Recall with `Authorization: Token` and `RECALL_API_KEY`. A meeting more than 10 minutes away is scheduled with `join_at`. A sooner meeting is ad-hoc. An HTTP 507 waits about 30 seconds and tries once more. Transcription uses Recall's built-in `recallai_streaming` provider. A missing key returns 503. An inactive `FLUX_SUBSCRIPTION_ACTIVE` flag returns 403. Stripe is not called.
+
+`/meetings` lets a signed-in reviewer or admin paste a `https://meet.google.com/` link, optionally pick a project and workspace, and send **Flux Bot**. `POST /api/meet/deploy` uses the same Recall transcription settings so `transcript.done` still reaches `/api/webhooks/recall`. The bot name on that path is `Flux Bot`. The page shows joining, in call, processing, done, or error from the webhook status stored on the bot row. It does not poll Recall. A missing API key, an inactive subscription flag, or an unbilled Recall response (HTTP 402, or a billing error body) is shown on the page and does not store a transcript. The same bearer as `POST /api/bots` can call this route.
+
+Meeting extraction loads the Flux Knowledge Custodian spec from `src/lib/knowledge/instructions.ts` and then runs the rules reader. It does not call a model while `LLM_ENABLED` is empty or false. Juan's spec stops after the `supersedes` frontmatter field; that example is closed. Paste any continuation into `FLUX_KNOWLEDGE_CUSTODIAN_SPEC_APPENDIX` in the same file. A signed-in reviewer can save a process-local edit at `/meetings`. `FLUX_KNOWLEDGE_UNIT_INSTRUCTIONS` replaces the spec for the deployment. An edit that drops zero-retention or Source ID gets those rules appended before extraction. The raw transcript is still discarded.
 
 Recall posts lifecycle events to `/api/webhooks/recall`. The route checks the raw body with HMAC-SHA256 over `id.timestamp.rawBody`, accepts `webhook-*` and `svix-*` headers, and rejects timestamps outside five minutes. It returns 200 before it fetches anything. It does not poll bot status.
 

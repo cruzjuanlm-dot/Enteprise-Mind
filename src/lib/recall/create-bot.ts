@@ -12,7 +12,7 @@ const BOT_NAME = "Flux";
 
 export async function handleCreateBot(request: Request, deps: RecallDeps): Promise<Response> {
   try {
-    await authorizeCaller(request, deps);
+    await authorizeBotCaller(request, deps);
     requireActiveSubscription(deps.env);
     const region = recallRegion(deps.env);
     const apiKey = recallApiKey(deps.env);
@@ -75,7 +75,7 @@ export async function handleCreateBot(request: Request, deps: RecallDeps): Promi
   }
 }
 
-async function authorizeCaller(request: Request, deps: RecallDeps): Promise<void> {
+export async function authorizeBotCaller(request: Request, deps: RecallDeps): Promise<void> {
   const header = request.headers.get("authorization") ?? "";
   const match = /^Bearer\s+(\S+)$/.exec(header);
   const presented = match?.[1] ?? "";
