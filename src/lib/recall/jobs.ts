@@ -6,7 +6,7 @@ import type { RecallDeps } from "./deps";
 import { RecallError } from "./errors";
 import { publishMeetingUnits } from "./publish";
 import type { BotRecord, MeetingRecord } from "./store";
-import { extractMeetingNotes, normalizeTranscript, sha256Hex, unlabeledClaims, uniqueSpeakers } from "./transcript";
+import { normalizeTranscript, runMeetingExtraction, sha256Hex, unlabeledClaims, uniqueSpeakers } from "./transcript";
 
 export type RecallEvent = {
   webhookId: string;
@@ -101,7 +101,7 @@ async function ingestTranscript(event: RecallEvent, deps: RecallDeps): Promise<v
   const speakers = uniqueSpeakers(segments);
   if (deniedTerms(`${spoken}\n${speakers.join("\n")}`).length > 0) return;
 
-  const notes = extractMeetingNotes(spoken);
+  const notes = runMeetingExtraction(spoken, deps.env).notes;
   const unresolved = [...notes.unresolved, ...unlabeledClaims(segments)];
   const { meeting, bot } = await ensureMeeting(event, deps);
   const published = await publishMeetingUnits({

@@ -38,8 +38,17 @@ export async function createRecallBot(input: {
       continue;
     }
     if (response.status === 507) throw new RecallError("recall_capacity", 507);
-    if (!response.ok) throw new RecallError("recall_rejected", 502);
-    const body = (await response.json()) as { id?: unknown };
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      if (response.status === 402 || unbilledBody(detail)) throw new RecallError("recall_unbilled", 402);
+      throw new RecallError("recall_rejected", 502);
+    }
+    let body: { id?: unknown };
+    try {
+      body = (await response.json()) as { id?: unknown };
+    } catch {
+      throw new RecallError("recall_rejected", 502);
+    }
     if (typeof body.id !== "string" || body.id.trim() === "") throw new RecallError("recall_rejected", 502);
     return { id: body.id };
   }
@@ -87,6 +96,12 @@ export function assertDownloadUrl(raw: string, hosts: string[]): URL {
   if (url.port && url.port !== "443") throw new RecallError("download_rejected", 502);
   if (!hosts.includes(url.hostname.toLowerCase())) throw new RecallError("download_rejected", 502);
   return url;
+}
+
+function unbilledBody(detail: string): boolean {
+  return /unbilled|not billed|payment required|payment_required|billing_required|insufficient[_\s-]?credit|no active (plan|subscription)/i.test(
+    detail,
+  );
 }
 
 function backoffMs(response: Response): number {

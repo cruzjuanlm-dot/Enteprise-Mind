@@ -9,6 +9,7 @@ export type MeetingRecord = {
   decisionId: string | null;
   meetingUrl: string | null;
   startsAt: string | null;
+  workspaceId?: string | null;
 };
 
 export type BotRecord = {
@@ -87,6 +88,7 @@ export interface RecallStore {
   createBot(input: BotRecord): Promise<BotRecord>;
   updateBotStatus(recallBotId: string, status: string): Promise<void>;
   findBotByRecallId(recallBotId: string): Promise<BotRecord | null>;
+  findBotById(id: string): Promise<BotRecord | null>;
   findMeeting(id: string): Promise<MeetingRecord | null>;
   setMeetingDecision(meetingId: string, decisionId: string): Promise<void>;
   hasArtifact(hash: string): Promise<boolean>;
@@ -141,6 +143,13 @@ export class MemoryRecallStore implements RecallStore {
 
   async findBotByRecallId(recallBotId: string): Promise<BotRecord | null> {
     return this.bots.get(recallBotId) ?? null;
+  }
+
+  async findBotById(id: string): Promise<BotRecord | null> {
+    for (const bot of this.bots.values()) {
+      if (bot.id === id) return bot;
+    }
+    return null;
   }
 
   async findMeeting(id: string): Promise<MeetingRecord | null> {
@@ -221,6 +230,7 @@ export function supabaseRecallStore(writer: SupabaseWriter = serviceWriter()): R
         decision_id: input.decisionId,
         meeting_url: input.meetingUrl,
         starts_at: input.startsAt,
+        ...(input.workspaceId ? { workspace_id: input.workspaceId } : {}),
       });
       return input;
     },
@@ -261,6 +271,19 @@ export function supabaseRecallStore(writer: SupabaseWriter = serviceWriter()): R
         decisionId: row.decision_id ? String(row.decision_id) : null,
         meetingUrl: row.meeting_url ? String(row.meeting_url) : null,
         startsAt: row.starts_at ? String(row.starts_at) : null,
+        workspaceId: row.workspace_id ? String(row.workspace_id) : null,
+      };
+    },
+    async findBotById(id) {
+      const rows = await writer.select("bots", "id", id);
+      const row = rows[0];
+      if (!row) return null;
+      return {
+        id: String(row.id),
+        meetingId: String(row.meeting_id),
+        recallBotId: String(row.recall_bot_id),
+        status: String(row.status),
+        joinAt: row.join_at ? String(row.join_at) : null,
       };
     },
     async setMeetingDecision(meetingId, decisionId) {

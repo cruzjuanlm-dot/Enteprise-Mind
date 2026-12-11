@@ -1,12 +1,26 @@
+import { GoogleMeetDeploy } from "@/components/google-meet-deploy";
+import { KnowledgeInstructions } from "@/components/knowledge-instructions";
 import { MeetingDesk, type MeetingGridRow } from "@/components/meeting-desk";
 import { DEMO_MEETING, loadMeetingBoard, MEETING_STEPS } from "@/lib/desk/meetings";
+import { deskSettings } from "@/lib/desk/settings";
 import { deskSnapshot } from "@/lib/desk/store";
 import { captureQueue, SAMPLE_MEETINGS } from "@/lib/hearthline-fixtures";
+import { describeKnowledgeUnitInstructions } from "@/lib/knowledge/instructions";
+import { loadSeedEntities } from "@/lib/ontology";
+import { meetDeployAccess } from "@/lib/recall/deploy-meet";
+import { CLIENT_WORKSPACES } from "@/lib/recall/google-meet";
+import { getContext } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function MeetingsPage() {
-  const board = await loadMeetingBoard();
+  const [{ actor }, board] = await Promise.all([getContext(), loadMeetingBoard()]);
+  const access = meetDeployAccess(actor);
+  const settings = deskSettings();
+  const projects = loadSeedEntities()
+    .filter((entity) => entity.type === "project")
+    .map((entity) => ({ id: entity.id, name: entity.name }));
+  const instructions = describeKnowledgeUnitInstructions();
   const step = Math.min(deskSnapshot().meetingStep, MEETING_STEPS.length - 1);
   const current = MEETING_STEPS[step] ?? MEETING_STEPS[0];
   const rows: MeetingGridRow[] = [
@@ -34,11 +48,26 @@ export default async function MeetingsPage() {
         <div>
           <h2>Sources</h2>
           <p>
-            Showing {board.source === "supabase" ? "Supabase" : "the fictional seed"}, plus the Hearthline sample meetings. Open a row for the extracted units.
+            Send Flux Bot into a Google Meet, then open a source for its units. Showing{" "}
+            {board.source === "supabase" ? "Supabase" : "the fictional seed"}, plus the Hearthline sample meetings. The
+            transcript is not kept.
           </p>
         </div>
       </header>
       {board.note ? <p className="notice">{board.note}</p> : null}
+      <GoogleMeetDeploy
+        access={access}
+        recallConfigured={settings.recallConfigured}
+        subscriptionActive={settings.subscriptionActive}
+        projects={projects}
+        workspaces={[...CLIENT_WORKSPACES]}
+      />
+      <KnowledgeInstructions
+        access={access}
+        source={instructions.source}
+        instructions={instructions.instructions}
+        appendixPending={instructions.appendixPending}
+      />
       <MeetingDesk rows={rows} queue={captureQueue()} />
       <section className="panel follow" aria-labelledby="mock-heading">
         <div className="panel-heading">

@@ -134,7 +134,9 @@ export function statusTone(status: string): "amber" | "green" | "muted" | "dange
   const value = status.toLowerCase();
   if (["proposed", "unresolved", "pending", "draft", "blocked", "overdue"].includes(value)) return "amber";
   if (["confirmed", "accepted", "active", "resolved", "done"].includes(value)) return "green";
-  if (["rejected", "revoked", "failed", "superseded"].includes(value)) return value === "superseded" ? "muted" : "danger";
+  if (value === "joining" || value === "processing") return "amber";
+  if (value === "in call") return "accent";
+  if (["rejected", "revoked", "failed", "error", "superseded"].includes(value)) return value === "superseded" ? "muted" : "danger";
   if (value === "sample") return "accent";
   return "muted";
 }

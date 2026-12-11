@@ -1,4 +1,5 @@
 import type { DraftUnit, FieldPresence, UnitType } from "./domain";
+import { describeKnowledgeUnitInstructions } from "./knowledge/instructions";
 
 const HEADER =
   /^(?:([^:\n]{1,80}):\s+)?(decision|design decision|task|pending task|action|architecture|risk|open question|question|term|glossary)\s*:\s*(.+)$/i;
@@ -10,6 +11,22 @@ const APPROVAL_YES = /^(required|yes|true)$/i;
 const APPROVAL_NO = /^(not required|no|false|optional)$/i;
 
 const MAX_UNITS = 50;
+
+const EXTRACTION_JSON_CONTRACT =
+  'When this runtime asks for structured drafts instead of files, return JSON {"units":[...]}. ' +
+  "Each unit has unitType (architecture, design_decision, pending_task, risk, open_question, glossary_term), title, body, sourceExcerpt, " +
+  "and owner, dependencies, systems, acceptanceCriteria, dueDate, approvalRequired. " +
+  'Each of those six fields is {"presence":"known","value":...} or {"presence":"unknown"}. ' +
+  "Never invent an owner, system, date, dependency, acceptance criterion, or approval. Missing means unknown. " +
+  "dueDate value must be YYYY-MM-DD. approvalRequired value must be boolean. dependencies and systems values must be string arrays. " +
+  "Do not include the raw transcript in the JSON.";
+
+export function extractionModelSystemPrompt(env: NodeJS.ProcessEnv = process.env, session?: string | null): string {
+  const policy = describeKnowledgeUnitInstructions(
+    session === undefined ? { env } : { env, session },
+  ).instructions;
+  return `${policy}\n\n${EXTRACTION_JSON_CONTRACT}`;
+}
 
 type Block = {
   kind: string;
@@ -108,16 +125,7 @@ async function extractWithModel(
         temperature: 0,
         response_format: { type: "json_object" },
         messages: [
-          {
-            role: "system",
-            content:
-              "Extract knowledge units from a transcript. Return JSON {\"units\":[...]}. " +
-              "Each unit has unitType (architecture, design_decision, pending_task, risk, open_question, glossary_term), title, body, sourceExcerpt, " +
-              "and owner, dependencies, systems, acceptanceCriteria, dueDate, approvalRequired. " +
-              "Each of those six fields is {\"presence\":\"known\",\"value\":...} or {\"presence\":\"unknown\"}. " +
-              "Never invent an owner, system, date, dependency, acceptance criterion, or approval. Missing means unknown. " +
-              "dueDate value must be YYYY-MM-DD. approvalRequired value must be boolean. dependencies and systems values must be string arrays.",
-          },
+          { role: "system", content: extractionModelSystemPrompt() },
           { role: "user", content: text.slice(0, 100_000) },
         ],
       }),
