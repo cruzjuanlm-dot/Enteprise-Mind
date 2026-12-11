@@ -46,6 +46,26 @@ describe("catalog and standard", () => {
     assert.equal(html.includes("javascript:"), false);
   });
 
+  it("loads latin fonts from local files", () => {
+    const layout = fs.readFileSync(path.join(process.cwd(), "app/layout.tsx"), "utf8");
+    const fonts = fs.readFileSync(path.join(process.cwd(), "app/fonts.ts"), "utf8");
+    assert.equal(/from ["']next\/font\/google["']/.test(layout), false);
+    assert.equal(/from ["']next\/font\/google["']/.test(fonts), false);
+    assert.match(fonts, /from ["']next\/font\/local["']/);
+    for (const file of [
+      "fonts/ibm-plex-sans/ibm-plex-sans-latin-400-normal.woff2",
+      "fonts/ibm-plex-sans/ibm-plex-sans-latin-500-normal.woff2",
+      "fonts/ibm-plex-sans/ibm-plex-sans-latin-600-normal.woff2",
+      "fonts/barlow-condensed/barlow-condensed-latin-600-normal.woff2",
+      "fonts/barlow-condensed/barlow-condensed-latin-700-normal.woff2",
+      "fonts/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2",
+      "fonts/ibm-plex-mono/ibm-plex-mono-latin-500-normal.woff2",
+    ]) {
+      const bytes = fs.readFileSync(path.join(process.cwd(), file));
+      assert.equal(bytes.subarray(0, 4).toString(), "wOF2", file);
+    }
+  });
+
   it("renders the version history table", () => {
     const html = renderMarkdown(
       "| Version | Status |\n| --- | --- |\n| 0.1 | Draft |\n",
