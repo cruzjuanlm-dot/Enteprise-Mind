@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { deniedTerms } from "../denylist";
 import { fetchTranscriptDownload } from "./client";
+import { processCalendarEvent } from "./calendar";
 import { assertRuleBasedExtraction, downloadHosts, recallApiKey, recallRegion } from "./config";
 import type { RecallDeps } from "./deps";
 import { RecallError } from "./errors";
@@ -15,6 +16,8 @@ export type RecallEvent = {
   transcriptId: string;
   recordingId: string;
   statusCode: string;
+  calendarId?: string;
+  lastUpdatedTs?: string;
 };
 
 const DEFAULT_PROJECT = "project.kilnwatch";
@@ -33,6 +36,8 @@ export function parseRecallEvent(payload: unknown, webhookId: string): RecallEve
     transcriptId: readId(data.transcript) || stringValue(data.transcript_id),
     recordingId: readId(data.recording) || stringValue(data.recording_id),
     statusCode: stringValue(nested.code) || stringValue(status.code) || record.event.split(".").slice(1).join("."),
+    calendarId: stringValue(data.calendar_id) || stringValue(nested.calendar_id),
+    lastUpdatedTs: stringValue(data.last_updated_ts) || stringValue(nested.last_updated_ts),
   };
 }
 
@@ -41,6 +46,10 @@ export function parseRecallEvent(payload: unknown, webhookId: string): RecallEve
  * This function never requests bot status from Recall.
  */
 export async function processRecallEvent(event: RecallEvent, deps: RecallDeps): Promise<void> {
+  if (event.event === "calendar.sync_events" || event.event === "calendar.update") {
+    await processCalendarEvent(event, deps);
+    return;
+  }
   assertRuleBasedExtraction(deps.env);
   if (event.event === "transcript.failed" || event.event.startsWith("bot.")) {
     if (event.botId) await deps.store.updateBotStatus(event.botId, event.statusCode || event.event);

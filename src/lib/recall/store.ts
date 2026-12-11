@@ -89,7 +89,14 @@ export interface RecallStore {
   updateBotStatus(recallBotId: string, status: string): Promise<void>;
   findBotByRecallId(recallBotId: string): Promise<BotRecord | null>;
   findBotById(id: string): Promise<BotRecord | null>;
+  findBotsByMeetingId(meetingId: string): Promise<BotRecord[]>;
+  upsertBot(input: BotRecord): Promise<BotRecord>;
   findMeeting(id: string): Promise<MeetingRecord | null>;
+  findMeetingByCalendarEventId(calendarEventId: string): Promise<MeetingRecord | null>;
+  updateMeeting(
+    id: string,
+    patch: Partial<Pick<MeetingRecord, "title" | "meetingUrl" | "startsAt">>,
+  ): Promise<MeetingRecord | null>;
   setMeetingDecision(meetingId: string, decisionId: string): Promise<void>;
   hasArtifact(hash: string): Promise<boolean>;
   saveArtifact(artifact: ArtifactRecord): Promise<"created" | "exists">;
@@ -152,8 +159,44 @@ export class MemoryRecallStore implements RecallStore {
     return null;
   }
 
+  async findBotsByMeetingId(meetingId: string): Promise<BotRecord[]> {
+    return [...this.bots.values()].filter((bot) => bot.meetingId === meetingId);
+  }
+
+  async upsertBot(input: BotRecord): Promise<BotRecord> {
+    const existing = this.bots.get(input.recallBotId);
+    if (!existing) {
+      this.bots.set(input.recallBotId, input);
+      return input;
+    }
+    existing.status = input.status;
+    existing.joinAt = input.joinAt;
+    existing.meetingId = input.meetingId;
+    return existing;
+  }
+
   async findMeeting(id: string): Promise<MeetingRecord | null> {
     return this.meetings.get(id) ?? null;
+  }
+
+  async findMeetingByCalendarEventId(calendarEventId: string): Promise<MeetingRecord | null> {
+    if (!calendarEventId) return null;
+    for (const meeting of this.meetings.values()) {
+      if (meeting.calendarEventId === calendarEventId) return meeting;
+    }
+    return null;
+  }
+
+  async updateMeeting(
+    id: string,
+    patch: Partial<Pick<MeetingRecord, "title" | "meetingUrl" | "startsAt">>,
+  ): Promise<MeetingRecord | null> {
+    const meeting = this.meetings.get(id);
+    if (!meeting) return null;
+    if (patch.title !== undefined) meeting.title = patch.title;
+    if (patch.meetingUrl !== undefined) meeting.meetingUrl = patch.meetingUrl;
+    if (patch.startsAt !== undefined) meeting.startsAt = patch.startsAt;
+    return meeting;
   }
 
   async setMeetingDecision(meetingId: string, decisionId: string): Promise<void> {
@@ -250,41 +293,71 @@ export function supabaseRecallStore(writer: SupabaseWriter = serviceWriter()): R
     async findBotByRecallId(recallBotId) {
       const rows = await writer.select("bots", "recall_bot_id", recallBotId);
       const row = rows[0];
-      if (!row) return null;
-      return {
-        id: String(row.id),
-        meetingId: String(row.meeting_id),
-        recallBotId: String(row.recall_bot_id),
-        status: String(row.status),
-        joinAt: row.join_at ? String(row.join_at) : null,
-      };
+      return row ? botFromRow(row) : null;
+    },
+    async findBotsByMeetingId(meetingId) {
+      const rows = await writer.select("bots", "meeting_id", meetingId);
+      return rows.map((row) => botFromRow(row));
+    },
+    async upsertBot(input) {
+      const existing = await this.findBotByRecallId(input.recallBotId);
+      if (existing) {
+        await writer.update("bots", "recall_bot_id", input.recallBotId, {
+          status: input.status,
+          join_at: input.joinAt,
+          meeting_id: input.meetingId,
+        });
+        return { ...existing, status: input.status, joinAt: input.joinAt, meetingId: input.meetingId };
+      }
+      const inserted = await writer.insert("bots", {
+        id: input.id,
+        meeting_id: input.meetingId,
+        recall_bot_id: input.recallBotId,
+        status: input.status,
+        join_at: input.joinAt,
+      });
+      if (inserted === "exists") {
+        await writer.update("bots", "recall_bot_id", input.recallBotId, {
+          status: input.status,
+          join_at: input.joinAt,
+          meeting_id: input.meetingId,
+        });
+        const again = await this.findBotByRecallId(input.recallBotId);
+        if (again) return { ...again, status: input.status, joinAt: input.joinAt, meetingId: input.meetingId };
+      }
+      return input;
     },
     async findMeeting(id) {
       const rows = await writer.select("meetings", "id", id);
       const row = rows[0];
-      if (!row) return null;
-      return {
-        id: String(row.id),
-        title: String(row.title),
-        projectId: String(row.project_id),
-        calendarEventId: row.calendar_event_id ? String(row.calendar_event_id) : null,
-        decisionId: row.decision_id ? String(row.decision_id) : null,
-        meetingUrl: row.meeting_url ? String(row.meeting_url) : null,
-        startsAt: row.starts_at ? String(row.starts_at) : null,
-        workspaceId: row.workspace_id ? String(row.workspace_id) : null,
+      return row ? meetingFromRow(row) : null;
+    },
+    async findMeetingByCalendarEventId(calendarEventId) {
+      if (!calendarEventId) return null;
+      const rows = await writer.select("meetings", "calendar_event_id", calendarEventId);
+      const row = rows[0];
+      return row ? meetingFromRow(row) : null;
+    },
+    async updateMeeting(id, patch) {
+      const meeting = await this.findMeeting(id);
+      if (!meeting) return null;
+      const next = {
+        ...meeting,
+        title: patch.title ?? meeting.title,
+        meetingUrl: patch.meetingUrl === undefined ? meeting.meetingUrl : patch.meetingUrl,
+        startsAt: patch.startsAt === undefined ? meeting.startsAt : patch.startsAt,
       };
+      await writer.update("meetings", "id", id, {
+        title: next.title,
+        meeting_url: next.meetingUrl,
+        starts_at: next.startsAt,
+      });
+      return next;
     },
     async findBotById(id) {
       const rows = await writer.select("bots", "id", id);
       const row = rows[0];
-      if (!row) return null;
-      return {
-        id: String(row.id),
-        meetingId: String(row.meeting_id),
-        recallBotId: String(row.recall_bot_id),
-        status: String(row.status),
-        joinAt: row.join_at ? String(row.join_at) : null,
-      };
+      return row ? botFromRow(row) : null;
     },
     async setMeetingDecision(meetingId, decisionId) {
       const meeting = await this.findMeeting(meetingId);
@@ -350,6 +423,29 @@ export function supabaseRecallStore(writer: SupabaseWriter = serviceWriter()): R
     async snapshot() {
       throw new RecallError("snapshot_unavailable", 500);
     },
+  };
+}
+
+function botFromRow(row: Record<string, unknown>): BotRecord {
+  return {
+    id: String(row.id),
+    meetingId: String(row.meeting_id),
+    recallBotId: String(row.recall_bot_id),
+    status: String(row.status),
+    joinAt: row.join_at ? String(row.join_at) : null,
+  };
+}
+
+function meetingFromRow(row: Record<string, unknown>): MeetingRecord {
+  return {
+    id: String(row.id),
+    title: String(row.title),
+    projectId: String(row.project_id),
+    calendarEventId: row.calendar_event_id ? String(row.calendar_event_id) : null,
+    decisionId: row.decision_id ? String(row.decision_id) : null,
+    meetingUrl: row.meeting_url ? String(row.meeting_url) : null,
+    startsAt: row.starts_at ? String(row.starts_at) : null,
+    workspaceId: row.workspace_id ? String(row.workspace_id) : null,
   };
 }
 

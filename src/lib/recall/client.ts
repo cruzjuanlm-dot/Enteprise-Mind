@@ -6,6 +6,9 @@ export type CreateBotPayload = {
   meeting_url: string;
   bot_name: string;
   join_at?: string;
+  automatic_leave?: {
+    waiting_room_timeout: number;
+  };
   recording_config: {
     transcript: {
       provider: {
