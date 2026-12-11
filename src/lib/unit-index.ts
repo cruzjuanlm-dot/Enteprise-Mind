@@ -37,7 +37,7 @@ export type UnitIndexEntry = {
   acceptanceCriteria: string | null;
 };
 
-const LEDGER = "_control/ledgers/unit-index.json";
+export const UNIT_INDEX_LEDGER = "_control/ledgers/unit-index.json";
 
 const ROUTES: [string, string][] = [
   ["_control/RUN_STATE.md", "Current run state"],
@@ -70,44 +70,61 @@ const ROUTES: [string, string][] = [
   ["comps/", "Readings that point at units"],
 ];
 
-export function collectUnits(root: string): UnitIndexEntry[] {
+const UNIT_FILE = /^projects\/([a-z0-9-]+)\/units\/[^/]+\.md$/;
+
+export function collectUnits(root: string, overlays?: ReadonlyMap<string, string>): UnitIndexEntry[] {
   const entries: UnitIndexEntry[] = [];
+  const seen = new Set<string>();
   const projectsRoot = path.join(root, "projects");
-  if (!fs.existsSync(projectsRoot)) return entries;
-  for (const projectDir of fs.readdirSync(projectsRoot, { withFileTypes: true })) {
-    if (!projectDir.isDirectory() || projectDir.name === "_template") continue;
-    const unitsDir = path.join(projectsRoot, projectDir.name, "units");
-    if (!fs.existsSync(unitsDir)) continue;
-    for (const name of fs.readdirSync(unitsDir)) {
-      if (!name.endsWith(".md")) continue;
-      const absolute = path.join(unitsDir, name);
-      if (!fs.statSync(absolute).isFile()) continue;
-      const { data } = parseFrontmatter(fs.readFileSync(absolute, "utf8"));
-      const id = String(data.id);
-      const parsed = parseUnitId(id);
-      entries.push({
-        id,
-        title: String(data.title),
-        type: (parsed?.type ?? data.type) as TypeCode,
-        scope: data.scope as UnitScope,
-        project: String(data.project),
-        sourceId: String(data.source_id),
-        version: Number(data.version),
-        status: String(data.status),
-        owner: String(data.owner),
-        entities: asStrings(data.entities, "entities"),
-        supersedes: typeof data.supersedes === "string" ? data.supersedes : null,
-        path: path.posix.join("projects", projectDir.name, "units", name),
-        domain: asDomain(data.domain),
-        subType: asOptionalString(data.sub_type),
-        meeting: asOptionalString(data.meeting),
-        meetingDate: asOptionalString(data.meeting_date),
-        systemsTouched: asStringList(data.systems_touched),
-        acceptanceCriteria: asOptionalString(data.acceptance_criteria),
-      });
+  if (fs.existsSync(projectsRoot)) {
+    for (const projectDir of fs.readdirSync(projectsRoot, { withFileTypes: true })) {
+      if (!projectDir.isDirectory() || projectDir.name === "_template") continue;
+      const unitsDir = path.join(projectsRoot, projectDir.name, "units");
+      if (!fs.existsSync(unitsDir)) continue;
+      for (const name of fs.readdirSync(unitsDir)) {
+        if (!name.endsWith(".md")) continue;
+        const absolute = path.join(unitsDir, name);
+        if (!fs.statSync(absolute).isFile()) continue;
+        const relative = path.posix.join("projects", projectDir.name, "units", name);
+        seen.add(relative);
+        const markdown = overlays?.get(relative) ?? fs.readFileSync(absolute, "utf8");
+        entries.push(entryFromMarkdown(relative, markdown));
+      }
+    }
+  }
+  if (overlays) {
+    for (const [relative, markdown] of overlays) {
+      if (seen.has(relative) || !UNIT_FILE.test(relative) || relative.startsWith("projects/_template/")) continue;
+      entries.push(entryFromMarkdown(relative, markdown));
     }
   }
   return entries.sort((left, right) => left.id.localeCompare(right.id) || TYPE_CODES.indexOf(left.type) - TYPE_CODES.indexOf(right.type));
+}
+
+function entryFromMarkdown(relative: string, markdown: string): UnitIndexEntry {
+  const { data } = parseFrontmatter(markdown);
+  const id = String(data.id);
+  const parsed = parseUnitId(id);
+  return {
+    id,
+    title: String(data.title),
+    type: (parsed?.type ?? data.type) as TypeCode,
+    scope: data.scope as UnitScope,
+    project: String(data.project),
+    sourceId: String(data.source_id),
+    version: Number(data.version),
+    status: String(data.status),
+    owner: String(data.owner),
+    entities: asStrings(data.entities, "entities"),
+    supersedes: typeof data.supersedes === "string" ? data.supersedes : null,
+    path: relative,
+    domain: asDomain(data.domain),
+    subType: asOptionalString(data.sub_type),
+    meeting: asOptionalString(data.meeting),
+    meetingDate: asOptionalString(data.meeting_date),
+    systemsTouched: asStringList(data.systems_touched),
+    acceptanceCriteria: asOptionalString(data.acceptance_criteria),
+  };
 }
 
 export function renderRoutingIndex(units: UnitIndexEntry[]): string {
@@ -146,23 +163,27 @@ export function renderRoutingIndex(units: UnitIndexEntry[]): string {
   return lines.join("\n");
 }
 
+export function unitIndexDocuments(units: UnitIndexEntry[]): { markdown: string; ledger: string } {
+  return {
+    markdown: renderRoutingIndex(units),
+    ledger: `${JSON.stringify({ note: "Generated by scripts/build-unit-index.ts. Do not edit by hand.", units }, null, 2)}\n`,
+  };
+}
+
 export function writeUnitIndex(root: string): UnitIndexEntry[] {
   const units = collectUnits(root);
-  const payload = {
-    note: "Generated by scripts/build-unit-index.ts. Do not edit by hand.",
-    units,
-  };
-  const ledger = path.join(root, LEDGER);
+  const documents = unitIndexDocuments(units);
+  const ledger = path.join(root, UNIT_INDEX_LEDGER);
   fs.mkdirSync(path.dirname(ledger), { recursive: true });
-  fs.writeFileSync(ledger, `${JSON.stringify(payload, null, 2)}\n`);
-  fs.writeFileSync(path.join(root, "INDEX.md"), renderRoutingIndex(units));
+  fs.writeFileSync(ledger, documents.ledger);
+  fs.writeFileSync(path.join(root, "INDEX.md"), documents.markdown);
   return units;
 }
 
 export function readUnitIndex(root = process.cwd()): UnitIndexEntry[] {
-  const file = path.join(root, LEDGER);
+  const file = path.join(root, UNIT_INDEX_LEDGER);
   if (!fs.existsSync(file)) {
-    throw new Error(`${LEDGER} is missing. Run npm run build-unit-index.`);
+    throw new Error(`${UNIT_INDEX_LEDGER} is missing. Run npm run build-unit-index.`);
   }
   const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as { units: UnitIndexEntry[] };
   return parsed.units;

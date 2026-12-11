@@ -52,11 +52,22 @@ export function deskNotice(code: string | undefined): { tone: "danger" | "warnin
     case "compiled":
       return { tone: "success", text: "Labeled claims are proposed below. The transcript was discarded." };
     case "approved":
-      return { tone: "success", text: "Approved. The unit is in the knowledge tree. Nothing was executed." };
+      return { tone: "success", text: "Approved. The unit file is saved in the project folder. The transcript was not stored." };
+    case "pull_request":
+      return { tone: "success", text: "Approved. A draft pull request holds the unit. The transcript was not stored." };
+    case "read_only":
+      return {
+        tone: "danger",
+        text: "Nothing was saved. This server cannot write files. Set GITHUB_TOKEN or FLUX_GITHUB_TOKEN, and GITHUB_REPOSITORY, to open a draft pull request.",
+      };
+    case "not_saved":
+      return { tone: "danger", text: "The unit was not saved. The draft pull request did not open." };
     case "saved":
       return { tone: "success", text: "Edits saved. The unit stays proposed until you approve it." };
     case "promoted":
-      return { tone: "success", text: "Scope is company. The file stays in the project folder." };
+      return { tone: "success", text: "Scope is company. The same file now has that scope and a domain." };
+    case "promoted_pr":
+      return { tone: "success", text: "Scope is company. A draft pull request updates the same file." };
     case "revised":
       return { tone: "success", text: "The session unit was updated." };
     default:

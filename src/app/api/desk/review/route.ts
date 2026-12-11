@@ -26,9 +26,10 @@ export async function POST(request: Request) {
     return redirectTo(request, `/proposals?id=${id}&result=${code}`);
   }
   if (action === "approve") {
-    const outcome = approveDeskProposal(id, patch);
+    const outcome = await approveDeskProposal(id, patch);
     if (!outcome.ok) return redirectTo(request, `/proposals?id=${id}&error=${outcome.reason}`);
-    return redirectTo(request, `/units/${outcome.value.id}?result=approved`);
+    const code = outcome.publish.mode === "pull_request" ? "pull_request" : "approved";
+    return redirectTo(request, `/units/${outcome.value.id}?result=${code}`);
   }
   return redirectTo(request, "/proposals?error=invalid");
 }

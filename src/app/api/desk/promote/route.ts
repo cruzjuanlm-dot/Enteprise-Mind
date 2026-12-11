@@ -7,7 +7,8 @@ export async function POST(request: Request) {
   const form = await request.formData();
   const id = stringField(form, "unitId") ?? "";
   const domain = stringField(form, "domain") ?? "";
-  const outcome = promoteDeskUnit(id, domain);
+  const outcome = await promoteDeskUnit(id, domain);
   if (!outcome.ok) return redirectTo(request, `/units/${id}?error=${outcome.reason}`);
-  return redirectTo(request, `/units/${id}?result=promoted`);
+  const code = outcome.publish.mode === "pull_request" ? "promoted_pr" : "promoted";
+  return redirectTo(request, `/units/${id}?result=${code}`);
 }

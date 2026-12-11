@@ -1,13 +1,17 @@
-import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { stringify } from "yaml";
+import {
+  commitKnowledgeFiles,
+  readStaged,
+  renderKnowledgeUnit,
+  stageLedger,
+  stageSeedFragment,
+  stageTriage,
+  stageUnitIndex,
+  stageUnitRef,
+  type DurableMode,
+} from "../durable-catalog";
 import { nextUnitId, unitRelativePath, type TypeCode } from "../frontmatter";
-import { appendLedgerSource } from "../knowledge-checks";
-import { appendTriage, type TriageClaim } from "../triage";
-import { writeUnitIndex } from "../unit-index";
-import { githubToken } from "./config";
-import { RecallError } from "./errors";
 import type { MeetingNote, UnresolvedClaim } from "./transcript";
 import { roleIdForOwner } from "./transcript";
 
@@ -19,7 +23,7 @@ export type PublishedNote = {
 };
 
 export type PublishResult = {
-  mode: "working_tree" | "pull_request";
+  mode: DurableMode;
   note: string;
   pullRequestUrl: string | null;
   conversationPath: string;
@@ -56,12 +60,13 @@ export async function publishMeetingUnits(input: {
   decisions: MeetingNote[];
   unresolved: UnresolvedClaim[];
 }): Promise<PublishResult> {
+  const files = new Map<string, string>();
   const suffix = input.hash.slice(0, 8);
-  const actions = input.actions.map((note) => catalogNote(input.root, "action_item", note, input.projectId));
-  const decisions = input.decisions.map((note) => catalogNote(input.root, "decision", note, input.projectId));
+  const actions = input.actions.map((note) => catalogNote(input.root, files, "action_item", note, input.projectId));
+  const decisions = input.decisions.map((note) => catalogNote(input.root, files, "decision", note, input.projectId));
   for (const decision of decisions) {
     if (!decision.created) continue;
-    addRelationship(input.root, {
+    addRelationship(input.root, files, {
       id: `rel.governs.${slugify(decision.name)}`,
       type: "governs",
       fromType: "decision",
@@ -73,7 +78,7 @@ export async function publishMeetingUnits(input: {
   for (const action of actions) {
     if (!action.created) continue;
     if (action.ownerRoleId) {
-      addRelationship(input.root, {
+      addRelationship(input.root, files, {
         id: `rel.assigns.${slugify(action.name)}`,
         type: "assigns",
         fromType: "action_item",
@@ -83,7 +88,7 @@ export async function publishMeetingUnits(input: {
       });
     }
     if (decisions[0]) {
-      addRelationship(input.root, {
+      addRelationship(input.root, files, {
         id: `rel.follows.${slugify(action.name)}`,
         type: "follows",
         fromType: "action_item",
@@ -114,45 +119,51 @@ export async function publishMeetingUnits(input: {
     OWNER,
   ]);
 
-  const files = new Map<string, string>();
   files.set(
     conversationPath,
-    renderUnit({
+    renderKnowledgeUnit({
       id: conversationId,
       title: input.meetingTitle,
       type: summaryType,
+      scope: "project",
       projectId: input.projectId,
       sourceId,
+      owner: OWNER,
       entities: conversationEntities,
       body: conversationBody(input.meetingTitle, actions, decisions, input.segmentCount),
+      status: "draft",
     }),
   );
   for (const decision of decisionUnits) {
+    const entityIds = unique([input.projectId, decision.note.id, OWNER]);
     files.set(
       decision.path,
-      renderUnit({
+      renderKnowledgeUnit({
         id: decision.id,
         title: decision.note.name,
         type: "DEC",
+        scope: "project",
         projectId: input.projectId,
         sourceId,
-        entities: unique([input.projectId, decision.note.id, OWNER]),
+        owner: OWNER,
+        entities: entityIds,
         body: decisionBody([decision.note]),
+        status: "draft",
       }),
     );
   }
-  for (const [relative, content] of files) {
-    writeRepoFile(input.root, relative, content);
-  }
-  const triageClaims: TriageClaim[] = input.unresolved.map((claim) => ({
-    projectId: input.projectId,
-    sourceId,
-    kind: claim.kind,
-    title: claim.title,
-  }));
-  appendTriage(input.root, triageClaims);
-  appendLedgerSource(input.root, sourceId, input.meetingTitle);
-  rememberUnits(input.root, [
+  stageTriage(
+    input.root,
+    files,
+    input.unresolved.map((claim) => ({
+      projectId: input.projectId,
+      sourceId,
+      kind: claim.kind,
+      title: claim.title,
+    })),
+  );
+  stageLedger(input.root, files, sourceId, input.meetingTitle, new Date().toISOString().slice(0, 10));
+  rememberUnits(input.root, files, [
     {
       id: conversationId,
       unitType: summaryType,
@@ -172,10 +183,22 @@ export async function publishMeetingUnits(input: {
       entityIds: unique([input.projectId, decision.note.id, OWNER]),
     })),
   ]);
-  writeUnitIndex(input.root);
+  stageUnitIndex(input.root, files);
 
-  const token = githubToken(input.env);
-  const base = {
+  const committed = await commitKnowledgeFiles({
+    root: input.root,
+    env: input.env,
+    fetch: input.fetch,
+    files,
+    localOnly: ["_control/ledgers/unit-index.json"],
+    branch: `flux/meeting-${suffix}`,
+    title: `Draft meeting notes: ${input.meetingTitle}`,
+    body: "Rule-based meeting notes. The transcript text was discarded. This pull request stores the summary units only.",
+  });
+  return {
+    mode: committed.mode,
+    note: committed.note,
+    pullRequestUrl: committed.pullRequestUrl,
     conversationPath,
     decisionPath,
     conversationId,
@@ -183,56 +206,16 @@ export async function publishMeetingUnits(input: {
     actions,
     decisions,
   };
-  if (!token) {
-    return {
-      ...base,
-      mode: "working_tree",
-      pullRequestUrl: null,
-      note: "GITHUB_TOKEN and FLUX_GITHUB_TOKEN are unset, so the units were written to the working tree. Set one of them to open a draft pull request.",
-    };
-  }
-  const repository = repositorySlug(input.env, input.root);
-  if (!repository) {
-    return {
-      ...base,
-      mode: "working_tree",
-      pullRequestUrl: null,
-      note: "A GitHub token is set, but GITHUB_REPOSITORY is unset and the origin remote is not a GitHub repository, so the units were written to the working tree and no pull request was opened.",
-    };
-  }
-  const url = await openDraftPullRequest({
-    fetch: input.fetch,
-    token,
-    repository,
-    base: input.env.GITHUB_BASE_REF?.trim() || "main",
-    branch: `flux/meeting-${suffix}`,
-    title: `Draft meeting notes: ${input.meetingTitle}`,
-    body: "Rule-based meeting notes. The transcript text was discarded. This pull request stores the summary units only.",
-    files,
-    root: input.root,
-  });
-  return {
-    ...base,
-    mode: "pull_request",
-    pullRequestUrl: url,
-    note: "Opened a draft pull request.",
-  };
 }
 
-export function repositorySlug(env: NodeJS.ProcessEnv, cwd: string): string {
-  const explicit = env.GITHUB_REPOSITORY?.trim() ?? "";
-  if (/^[\w.-]+\/[\w.-]+$/.test(explicit)) return explicit;
-  try {
-    const remote = execFileSync("git", ["remote", "get-url", "origin"], { cwd, encoding: "utf8" }).trim();
-    const match = /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(remote);
-    return match?.[1] ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function catalogNote(root: string, type: "action_item" | "decision", note: MeetingNote, projectId: string): ResolvedNote {
-  const entities = readEntities(root);
+function catalogNote(
+  root: string,
+  files: Map<string, string>,
+  type: "action_item" | "decision",
+  note: MeetingNote,
+  projectId: string,
+): ResolvedNote {
+  const entities = readEntities(root, files);
   const existing = entities.find(
     (entity) => entity.type === type && entity.name.toLowerCase() === note.title.toLowerCase(),
   );
@@ -252,17 +235,18 @@ function catalogNote(root: string, type: "action_item" | "decision", note: Meeti
     ...(ownerRoleId ? { owner_role_id: ownerRoleId } : {}),
   };
   entities.push(entity);
-  fs.writeFileSync(path.join(root, "ontology/seed/entities.json"), `${JSON.stringify(entities, null, 2)}\n`);
-  appendSeed(root, entityInsert(entity), `'${entity.id}'`);
+  files.set("ontology/seed/entities.json", `${JSON.stringify(entities, null, 2)}\n`);
+  stageSeedFragment(root, files, entityInsert(entity), `'${entity.id}'`);
   return { id, name: note.title, summary: note.title, ownerRoleId, created: true };
 }
 
 function addRelationship(
   root: string,
+  files: Map<string, string>,
   relationship: { id: string; type: string; fromType: string; fromId: string; toType: string; toId: string },
 ): void {
-  const file = path.join(root, "ontology/seed/relationships.json");
-  const relationships = JSON.parse(fs.readFileSync(file, "utf8")) as { id: string; type: string; from: string; to: string }[];
+  const relative = "ontology/seed/relationships.json";
+  const relationships = JSON.parse(readStaged(root, files, relative)) as { id: string; type: string; from: string; to: string }[];
   if (!relationships.some((item) => item.id === relationship.id)) {
     relationships.push({
       id: relationship.id,
@@ -270,10 +254,11 @@ function addRelationship(
       from: relationship.fromId,
       to: relationship.toId,
     });
-    fs.writeFileSync(file, `${JSON.stringify(relationships, null, 2)}\n`);
+    files.set(relative, `${JSON.stringify(relationships, null, 2)}\n`);
   }
-  appendSeed(
+  stageSeedFragment(
     root,
+    files,
     `insert into flux.entity_relationships (id, relationship_type, from_type, from_id, to_type, to_id) values (${sql(relationship.id)}, ${sql(relationship.type)}, ${sql(relationship.fromType)}, ${sql(relationship.fromId)}, ${sql(relationship.toType)}, ${sql(relationship.toId)}) on conflict (id) do nothing;`,
     `'${relationship.id}'`,
   );
@@ -298,6 +283,7 @@ function listUnitIds(root: string, projectId: string): string[] {
 
 function rememberUnits(
   root: string,
+  files: Map<string, string>,
   units: {
     id: string;
     unitType: TypeCode;
@@ -309,51 +295,20 @@ function rememberUnits(
   }[],
 ): void {
   for (const unit of units) {
-    const ref = `insert into flux.unit_refs (id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path, commit_sha, supersedes) values (${sql(unit.id)}, ${sql(unit.unitType)}, 'project', ${sql(unit.projectId)}, ${sql(unit.sourceId)}, ${sql(unit.title)}, 1, 'draft', ${sql(OWNER)}, ${sql(unit.unitPath)}, null, null) on conflict (id) do nothing;`;
-    const links = unit.entityIds.map(
-      (entityId) =>
-        `insert into flux.unit_ref_entities (unit_id, entity_id) values (${sql(unit.id)}, ${sql(entityId)}) on conflict (unit_id, entity_id) do nothing;`,
-    );
-    appendSeed(root, [ref, ...links].join("\n"), `'${unit.id}'`);
-  }
-}
-
-function appendSeed(root: string, fragment: string, key: string): void {
-  const relative = path.join(root, "supabase/seed_entities.sql");
-  if (!fs.existsSync(relative)) return;
-  const sqlText = fs.readFileSync(relative, "utf8");
-  if (sqlText.includes(key)) return;
-  const commitAt = sqlText.lastIndexOf("\ncommit;");
-  const next = commitAt === -1 ? `${sqlText.trimEnd()}\n\n${fragment}\n` : `${sqlText.slice(0, commitAt)}\n${fragment}${sqlText.slice(commitAt)}`;
-  fs.writeFileSync(relative, next.endsWith("\n") ? next : `${next}\n`);
-}
-
-function renderUnit(input: {
-  id: string;
-  title: string;
-  type: TypeCode;
-  projectId: string;
-  sourceId: string;
-  entities: string[];
-  body: string;
-}): string {
-  const front = stringify(
-    {
-      id: input.id,
-      title: input.title,
-      type: input.type,
+    stageUnitRef(root, files, {
+      id: unit.id,
+      unitType: unit.unitType,
       scope: "project",
-      project: input.projectId,
-      source_id: input.sourceId,
+      projectId: unit.projectId,
+      sourceId: unit.sourceId,
+      title: unit.title,
       version: 1,
       status: "draft",
       owner: OWNER,
-      entities: input.entities,
-      supersedes: null,
-    },
-    { lineWidth: 0 },
-  ).trimEnd();
-  return `---\n${front}\n---\n\n${input.body.trim()}\n`;
+      unitPath: unit.unitPath,
+      entityIds: unit.entityIds,
+    });
+  }
 }
 
 function conversationBody(title: string, actions: PublishedNote[], decisions: PublishedNote[], segmentCount: number): string {
@@ -385,119 +340,8 @@ function decisionBody(decisions: PublishedNote[]): string {
   ].join("\n");
 }
 
-async function openDraftPullRequest(input: {
-  fetch: typeof fetch;
-  token: string;
-  repository: string;
-  base: string;
-  branch: string;
-  title: string;
-  body: string;
-  files: Map<string, string>;
-  root: string;
-}): Promise<string> {
-  const baseRef = await github(input, `/repos/${input.repository}/git/ref/heads/${input.base}`);
-  if (!baseRef.ok) throw new RecallError("github_request_failed", 502);
-  const baseBody = (await baseRef.json()) as { object?: { sha?: string } };
-  const baseSha = baseBody.object?.sha;
-  if (!baseSha) throw new RecallError("github_request_failed", 502);
-
-  const existing = await github(input, `/repos/${input.repository}/git/ref/heads/${input.branch}`);
-  if (existing.ok) {
-    const pulls = await github(
-      input,
-      `/repos/${input.repository}/pulls?head=${encodeURIComponent(input.repository.split("/")[0] + ":" + input.branch)}&state=open`,
-    );
-    if (!pulls.ok) throw new RecallError("github_request_failed", 502);
-    const list = (await pulls.json()) as { html_url?: string }[];
-    if (list[0]?.html_url) return list[0].html_url;
-  } else if (existing.status !== 404) {
-    throw new RecallError("github_request_failed", 502);
-  } else {
-    const treeEntries: { path: string; mode: "100644"; type: "blob"; sha: string }[] = [];
-    for (const [filePath, content] of input.files) {
-      const blob = await github(input, `/repos/${input.repository}/git/blobs`, {
-        method: "POST",
-        body: JSON.stringify({ content, encoding: "utf-8" }),
-      });
-      if (!blob.ok) throw new RecallError("github_request_failed", 502);
-      const blobBody = (await blob.json()) as { sha?: string };
-      if (!blobBody.sha) throw new RecallError("github_request_failed", 502);
-      treeEntries.push({ path: filePath, mode: "100644", type: "blob", sha: blobBody.sha });
-    }
-    for (const extraPath of [
-      "supabase/seed_entities.sql",
-      "ontology/seed/entities.json",
-      "ontology/seed/relationships.json",
-      "_control/triage.md",
-      "INDEX.md",
-    ]) {
-      if (!fs.existsSync(path.join(input.root, extraPath))) continue;
-      const content = fs.readFileSync(path.join(input.root, extraPath), "utf8");
-      const blob = await github(input, `/repos/${input.repository}/git/blobs`, {
-        method: "POST",
-        body: JSON.stringify({ content, encoding: "utf-8" }),
-      });
-      if (!blob.ok) throw new RecallError("github_request_failed", 502);
-      const blobBody = (await blob.json()) as { sha?: string };
-      if (!blobBody.sha) throw new RecallError("github_request_failed", 502);
-      treeEntries.push({ path: extraPath, mode: "100644", type: "blob", sha: blobBody.sha });
-    }
-    const tree = await github(input, `/repos/${input.repository}/git/trees`, {
-      method: "POST",
-      body: JSON.stringify({ base_tree: baseSha, tree: treeEntries }),
-    });
-    if (!tree.ok) throw new RecallError("github_request_failed", 502);
-    const treeBody = (await tree.json()) as { sha?: string };
-    if (!treeBody.sha) throw new RecallError("github_request_failed", 502);
-    const commit = await github(input, `/repos/${input.repository}/git/commits`, {
-      method: "POST",
-      body: JSON.stringify({ message: input.title, tree: treeBody.sha, parents: [baseSha] }),
-    });
-    if (!commit.ok) throw new RecallError("github_request_failed", 502);
-    const commitBody = (await commit.json()) as { sha?: string };
-    if (!commitBody.sha) throw new RecallError("github_request_failed", 502);
-    const ref = await github(input, `/repos/${input.repository}/git/refs`, {
-      method: "POST",
-      body: JSON.stringify({ ref: `refs/heads/${input.branch}`, sha: commitBody.sha }),
-    });
-    if (!ref.ok) throw new RecallError("github_request_failed", 502);
-  }
-
-  const created = await github(input, `/repos/${input.repository}/pulls`, {
-    method: "POST",
-    body: JSON.stringify({
-      title: input.title,
-      head: input.branch,
-      base: input.base,
-      draft: true,
-      body: input.body,
-    }),
-  });
-  if (!created.ok) throw new RecallError("github_request_failed", 502);
-  const pull = (await created.json()) as { html_url?: string };
-  if (!pull.html_url) throw new RecallError("github_request_failed", 502);
-  return pull.html_url;
-}
-
-async function github(input: { fetch: typeof fetch; token: string }, path: string, init?: RequestInit): Promise<Response> {
-  const headers = new Headers(init?.headers);
-  headers.set("Authorization", `Bearer ${input.token}`);
-  headers.set("Accept", "application/vnd.github+json");
-  headers.set("X-GitHub-Api-Version", "2022-11-28");
-  headers.set("User-Agent", "enterprise-mind");
-  if (init?.body) headers.set("Content-Type", "application/json");
-  return input.fetch(`https://api.github.com${path}`, { ...init, headers });
-}
-
-function readEntities(root: string): CatalogEntity[] {
-  return JSON.parse(fs.readFileSync(path.join(root, "ontology/seed/entities.json"), "utf8")) as CatalogEntity[];
-}
-
-function writeRepoFile(root: string, relative: string, content: string): void {
-  const absolute = path.join(root, relative);
-  fs.mkdirSync(path.dirname(absolute), { recursive: true });
-  fs.writeFileSync(absolute, content);
+function readEntities(root: string, files: Map<string, string>): CatalogEntity[] {
+  return JSON.parse(readStaged(root, files, "ontology/seed/entities.json")) as CatalogEntity[];
 }
 
 function slugify(value: string): string {
