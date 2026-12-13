@@ -4,8 +4,9 @@ import { deskSnapshot } from "@/lib/desk/store";
 import { captureQueue } from "@/lib/hearthline-fixtures";
 import { roleLabel } from "@/lib/present";
 import { getContext } from "@/lib/session";
+import { selectTasksNavCount } from "@/lib/v2/select-work";
 import { selectWaitingOnYou } from "@/lib/v2/waiting-on-you";
-import { resolveWorkspaceMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
+import { displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
 import { AppShell } from "./app-shell";
 
 export async function V2ShellLayout({
@@ -20,7 +21,7 @@ export async function V2ShellLayout({
   noteOverride?: string | null;
 }) {
   const jar = await cookies();
-  const workspaceMode = resolveWorkspaceMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
+  const workspaceMode = displayMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
   const { actor, mode, repo } = await getContext();
   const membership = actor?.memberships[0];
   const tenant = membership ? await repo.getTenant(membership.tenantId) : null;
@@ -44,7 +45,7 @@ export async function V2ShellLayout({
       workspaceName={workspaceName}
       workspaceMode={workspaceMode}
       scopeNote={scopeNote}
-      counts={{ tasks: 0, triage: triageCount }}
+      counts={{ tasks: selectTasksNavCount(), triage: triageCount }}
       waitingCount={waiting.total}
       waitingItems={waiting.items}
       initials={initialsFor(displayName)}
