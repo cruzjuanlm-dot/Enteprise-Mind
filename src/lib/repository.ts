@@ -34,6 +34,9 @@ export type NewTranscript = {
   title: string | null;
   language: string | null;
   capturedAt: string | null;
+  normalizedText: string;
+  payloadStoragePath: string;
+  payloadContentType: string;
   contentHash: string;
   status: "stored" | "quarantined";
   quarantineReason: string | null;
@@ -70,6 +73,7 @@ export interface Repository {
     sourceExternalId: string,
   ): Promise<Transcript | null>;
   latestJobForTranscript(transcriptId: string): Promise<Job | null>;
+  savePayload(path: string, body: string, contentType: string, ownerId: string): Promise<void>;
   insertTranscript(row: NewTranscript): Promise<Transcript>;
   insertJob(row: NewJob): Promise<Job>;
   attachTranscript(jobId: string, transcriptId: string): Promise<void>;

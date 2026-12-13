@@ -11,6 +11,7 @@ type State = {
   grants: { tenantId: string; projectId: string; userId: string; canReadTranscripts: boolean }[];
   users: { id: string; email: string }[];
   transcripts: Transcript[];
+  payloads: Map<string, { body: string; contentType: string; ownerId: string }>;
   jobs: Job[];
   events: JobEvent[];
   units: KnowledgeUnit[];
@@ -74,6 +75,10 @@ export class MemoryRepository implements Repository {
         .filter((job) => job.transcriptId === transcriptId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
     );
+  }
+
+  async savePayload(path: string, body: string, contentType: string, ownerId: string): Promise<void> {
+    this.state.payloads.set(path, { body, contentType, ownerId });
   }
 
   async insertTranscript(row: NewTranscript): Promise<Transcript> {
@@ -246,11 +251,17 @@ export class MemoryRepository implements Repository {
       .map((unit) => this.withTitle(actor, unit));
   }
 
-  persistedRecords(): { transcripts: Transcript[]; units: KnowledgeUnit[]; jobs: Job[] } {
+  persistedRecords(): {
+    transcripts: Transcript[];
+    units: KnowledgeUnit[];
+    jobs: Job[];
+    payloads: { path: string; body: string; contentType: string; ownerId: string }[];
+  } {
     return {
       transcripts: this.state.transcripts.map((transcript) => ({ ...transcript, speakers: [...transcript.speakers] })),
       units: this.state.units.map((unit) => ({ ...unit })),
       jobs: this.state.jobs.map((job) => ({ ...job })),
+      payloads: [...this.state.payloads.entries()].map(([path, payload]) => ({ path, ...payload })),
     };
   }
 
@@ -367,6 +378,7 @@ function seedState(): State {
     ],
     grants: [reviewerGrant, memberGrant, outsiderGrant],
     transcripts: [],
+    payloads: new Map(),
     jobs: [],
     events: [],
     units: [],
@@ -377,6 +389,7 @@ export function persistedRecords(repo: MemoryRepository): {
   transcripts: Transcript[];
   units: KnowledgeUnit[];
   jobs: Job[];
+  payloads: { path: string; body: string; contentType: string; ownerId: string }[];
 } {
   return repo.persistedRecords();
 }

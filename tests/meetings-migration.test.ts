@@ -10,7 +10,7 @@ const meetingsSql = fs.readFileSync(path.join(root, "supabase/migrations/2026112
 const seedEntities = fs.readFileSync(path.join(root, "supabase/seed_entities.sql"), "utf8");
 const seedMeetings = fs.readFileSync(path.join(root, "supabase/seed_meetings.sql"), "utf8");
 const zeroRetentionSql = fs.readFileSync(
-  path.join(root, "supabase/migrations/20261213120000_zero_retention.sql"),
+  path.join(root, "supabase/migrations/20261213120000_v2_schema_private_transcripts.sql"),
   "utf8",
 );
 

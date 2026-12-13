@@ -9,7 +9,7 @@ This is the first build from the draft v0.2 PRD. It does not include the connect
 - Stores tenants, departments, projects, transcripts, knowledge units, job status, and review events in Supabase Postgres.
 - Keeps every row tenant-scoped. Projects belong to one department. A transcript can be unassigned, filed on a project, marked cross-functional, or filed as non-project.
 - Requires an authenticated user for application data. Row level security is enabled on the core tables. Reviewers accept or reject proposed units. Members see accepted units for projects they belong to, not proposed ones and not other projects.
-- Accepts transcripts through `POST /api/ingest`. The route keeps a sha256 of the content and enqueues extraction. It does not store the transcript text or a payload file.
+- Accepts transcripts through `POST /api/ingest`. The route stores the raw transcript privately (the database row and the private `transcript-payloads` bucket) and a sha256 of that text, then enqueues extraction. Each proposed unit keeps the transcript id.
 - Runs extraction after the response. `LLM_ENABLED` defaults to off. While it is off, a deterministic extractor reads labeled blocks and leaves missing owners, dependencies, systems, acceptance criteria, due dates, and approval requirements as unknown.
 - Shows a review queue, job status, and minimal department and project pages.
 
@@ -31,7 +31,7 @@ The local sign-in fixtures are `reviewer@local.test`, `member@local.test`, `admi
 
 Apply `supabase/migrations/20261108120000_core.sql` to the Supabase project, then `supabase/seed.sql` for the fictional Hearthline Instruments tenant, Field Systems department, and Sensor firmware review project. After a real user exists in Supabase Auth, insert a `tenant_memberships` row and, unless the role is admin, a `project_memberships` row. The seed file shows the columns. Do not put keys or passwords in that file.
 
-Do not create a `transcript-payloads` bucket. Transcript text is not stored.
+`transcript-payloads` is a private bucket (`public` is false). Row level security allows the owning user and the service role to read and write transcript rows and objects in that bucket. Anon and other users cannot.
 
 ## Environment
 
@@ -106,7 +106,7 @@ A second slice stores governed writing in git and entity rows for a fictional co
 - `/catalog` and `/catalog/[id]` are static pages. `/entities` reads Supabase when `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set, and otherwise renders the seed JSON.
 - Apply local migrations in timestamp order: `20261108120000_core.sql`, `20261123120000_entities.sql`, `20261124120000_meetings.sql`, `20261125120000_admin_tokens.sql`, then `20261126120000_unit_refs_projection.sql`. Later files `20261201120000_expose_flux_schema.sql` and `20261201120100_flux_trigger_search_path.sql` follow. `20261211120000_meeting_workspace.sql` adds a nullable `workspace_id` on `flux.meetings` for the Google Meet form. Apply that file locally only after it is approved. Meetings still save when no workspace is chosen, because the column is omitted until then. `public.projects` is the pilot table. Catalog projects live in `public.entity_projects`. Do not apply these files to a hosted project.
 
-`20261213120000_zero_retention.sql` is written and **not applied**. Juan applies it by hand. It drops `public.transcripts` if that table exists, deletes the `transcript-payloads` bucket, and makes `flux.transcripts` hash-only. Do not run it from tests or against a hosted database until that review.
+`20261213120000_v2_schema_private_transcripts.sql` is written and **not applied**. Juan applies it by hand. It keeps transcript text, forces the `transcript-payloads` bucket to stay private, limits transcript rows and bucket objects to the owner (`owner = auth.uid()`) and the service role, and applies the v2 unit id, status, and `unit_type` enum changes. It does not drop `public.transcripts` or delete stored payloads. Do not run it against a hosted database until that review.
 
 `supabase/migrations/20261124120000_meetings.sql` adds meetings, bots, hash-only meeting artifacts, and action items. `calendar_event_id` stores the Recall calendar event id when Calendar V2 schedules a bot. It stays null for a manual deploy. No new migration is required. Apply the chain locally, then `supabase/seed.sql`, `supabase/seed_entities.sql`, and `supabase/seed_meetings.sql`. Do not apply it to a hosted project.
 

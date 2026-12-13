@@ -33,8 +33,8 @@ const workspaceSql = fs.readFileSync(
   path.join(root, "supabase/migrations/20261211120000_meeting_workspace.sql"),
   "utf8",
 );
-const zeroRetentionSql = fs.readFileSync(
-  path.join(root, "supabase/migrations/20261213120000_zero_retention.sql"),
+const v2SchemaSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261213120000_v2_schema_private_transcripts.sql"),
   "utf8",
 );
 
@@ -63,7 +63,7 @@ test("entities migration and seed apply on a fresh local database", { timeout: 1
   await db.exec(entitiesSql);
   await db.exec(meetingsSql);
   await db.exec(projectionSql);
-  await db.exec(zeroRetentionSql);
+  await db.exec(v2SchemaSql);
   await db.exec(seedSql);
 
   const tables = await db.query<{ relname: string; relrowsecurity: boolean }>(
@@ -131,7 +131,7 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
   await db.exec(exposeSql);
   await db.exec(triggerPathSql);
   await db.exec(workspaceSql);
-  await db.exec(zeroRetentionSql);
+  await db.exec(v2SchemaSql);
   await db.exec(seedPilot);
   await db.exec(seedSql);
   await db.exec(seedMeetings);
@@ -156,14 +156,13 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
      where table_schema = 'flux' and table_name = 'transcripts'
      order by column_name`,
   );
-  assert.equal(
-    transcriptColumns.rows.some((row) => row.column_name === "content_sha256"),
-    true,
-  );
-  assert.equal(
-    transcriptColumns.rows.some((row) => row.column_name === "normalized_text"),
-    false,
-  );
+  for (const column of ["content_sha256", "normalized_text", "payload_storage_path", "owner"]) {
+    assert.equal(
+      transcriptColumns.rows.some((row) => row.column_name === column),
+      true,
+      column,
+    );
+  }
 
   const enumLabels = await db.query<{ enumlabel: string }>(
     `select e.enumlabel

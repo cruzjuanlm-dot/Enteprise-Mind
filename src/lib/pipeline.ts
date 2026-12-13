@@ -6,7 +6,6 @@ import { AppError, type Actor, type FilingKind, type Job, type KnowledgeUnit } f
 import { PAYLOAD_LIMIT } from "./env";
 import { detectFormat, normalizeTranscript } from "./normalize";
 import type { Repository } from "./repository";
-import { holdTranscript, takeTranscript } from "./volatile-transcript";
 
 export type IngestInput = {
   tenantSlug?: string;
@@ -58,13 +57,7 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
 
   if (sourceExternalId) {
     const existing = await repo.findTranscriptBySource(tenant.id, sourceSystem, sourceExternalId);
-    if (existing) {
-      if (input.rerun === true) {
-        const normalized = normalizeTranscript(input.format || detectFormat(input.content), input.content);
-        if (normalized.ok) holdTranscript(existing.id, normalized.text);
-      }
-      return rerunOrReturn(repo, existing.id, input.rerun === true);
-    }
+    if (existing) return rerunOrReturn(repo, existing.id, input.rerun === true);
   }
 
   if (raw.length > PAYLOAD_LIMIT) {
@@ -83,8 +76,11 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
   const normalized = normalizeTranscript(format, input.content);
   const filing = await resolveFiling(repo, actor, tenant.id, input);
   const transcriptId = crypto.randomUUID();
+  const payloadPath = `transcript-payloads/${tenant.id}/${transcriptId}.txt`;
+  const contentType = format === "json" ? "application/json" : "text/plain";
 
   if (!normalized.ok) {
+    await repo.savePayload(payloadPath, raw, contentType, actor.userId);
     await repo.insertTranscript({
       id: transcriptId,
       tenantId: tenant.id,
@@ -96,6 +92,9 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
       title,
       language,
       capturedAt,
+      normalizedText: raw,
+      payloadStoragePath: payloadPath,
+      payloadContentType: contentType,
       contentHash,
       status: "quarantined",
       quarantineReason: normalized.reason,
@@ -119,6 +118,7 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
   }
 
   try {
+    await repo.savePayload(payloadPath, raw, contentType, actor.userId);
     await repo.insertTranscript({
       id: transcriptId,
       tenantId: tenant.id,
@@ -130,6 +130,9 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
       title,
       language,
       capturedAt,
+      normalizedText: normalized.text,
+      payloadStoragePath: payloadPath,
+      payloadContentType: contentType,
       contentHash,
       status: "stored",
       quarantineReason: null,
@@ -137,7 +140,6 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
       speakers: normalized.speakers,
       relatedProjectIds: filing.relatedProjectIds,
     });
-    holdTranscript(transcriptId, normalized.text);
   } catch (error) {
     if (error instanceof AppError && error.code === "duplicate_source" && sourceExternalId) {
       const existing = await repo.findTranscriptBySource(tenant.id, sourceSystem, sourceExternalId);
@@ -179,9 +181,8 @@ export async function runExtraction(
     if (!claimed.transcriptId) throw new Error("missing_transcript");
     const transcript = await repo.getTranscript(claimed.transcriptId);
     if (!transcript || transcript.status !== "stored") throw new Error("not_stored");
-    const text = takeTranscript(transcript.id);
-    if (text === undefined) throw new Error("missing_transcript");
-    const drafts = await model.extractUnits(text);
+    if (!transcript.normalizedText) throw new Error("missing_transcript");
+    const drafts = await model.extractUnits(transcript.normalizedText);
     await repo.deleteProposedUnitsForJob(jobId);
     const remaining = [
       ...(await repo.listUnitsForTranscript(transcript.id)),

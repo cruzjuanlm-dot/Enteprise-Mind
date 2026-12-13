@@ -76,6 +76,9 @@ export type Transcript = {
   title: string | null;
   language: string | null;
   capturedAt: string | null;
+  normalizedText: string;
+  payloadStoragePath: string;
+  payloadContentType: string;
   contentHash: string;
   status: "stored" | "quarantined";
   quarantineReason: string | null;
