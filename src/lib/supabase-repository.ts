@@ -1,5 +1,5 @@
 import type { SupabaseClient as BaseSupabaseClient } from "@supabase/supabase-js";
-import { AppError, type Actor, type Department, type Job, type JobStatus, type KnowledgeUnit, type Membership, type Project, type Tenant, type Transcript, type UnitListItem } from "./domain";
+import { AppError, isDesSubType, type Actor, type Department, type Job, type JobStatus, type KnowledgeUnit, type Membership, type Project, type Tenant, type Transcript, type UnitListItem } from "./domain";
 import { canReadProject, canReadUnit, canReviewUnit, canSeeJobs } from "./authz";
 import type { JobEvent, NewJob, NewTranscript, NewUnit, Repository } from "./repository";
 
@@ -219,9 +219,7 @@ export class SupabaseRepository implements Repository {
   }
 
   async insertUnits(units: NewUnit[]): Promise<KnowledgeUnit[]> {
-    if (units.some((unit) => unit.unitType === "DES")) {
-      throw new Error("AI-extracted DES units stay Proposed and are not written to knowledge_units.");
-    }
+    for (const unit of units) storedSubType(unit);
     if (units.length === 0) return [];
     const { data, error } = await this.service
       .from("knowledge_units")
@@ -377,7 +375,18 @@ const TRANSCRIPT_COLUMNS =
 const JOB_COLUMNS =
   "id, tenant_id, kind, status, transcript_id, failure_reason, attempt_count, created_at, updated_at";
 const UNIT_COLUMNS =
-  "id, tenant_id, project_id, transcript_id, extraction_job_id, unit_type, title, body, review_state, proposed_title, proposed_body, source_excerpt, owner_name, owner_presence, dependencies, dependencies_presence, systems_touched, systems_presence, acceptance_criteria, acceptance_presence, due_date, due_presence, approval_required, approval_presence, extracted_at, reviewed_by, reviewed_at, created_at, updated_at";
+  "id, tenant_id, project_id, transcript_id, extraction_job_id, unit_type, sub_type, title, body, review_state, proposed_title, proposed_body, source_excerpt, owner_name, owner_presence, dependencies, dependencies_presence, systems_touched, systems_presence, acceptance_criteria, acceptance_presence, due_date, due_presence, approval_required, approval_presence, extracted_at, reviewed_by, reviewed_at, created_at, updated_at";
+
+function storedSubType(unit: NewUnit): string | null {
+  if (unit.unitType === "DES") {
+    if (!isDesSubType(unit.subType)) {
+      throw new Error("DES units require a des-pack sub_type.");
+    }
+    return unit.subType;
+  }
+  if (unit.subType) throw new Error("sub_type is only stored on DES units.");
+  return null;
+}
 
 function unitInsert(unit: NewUnit) {
   return {
@@ -386,6 +395,7 @@ function unitInsert(unit: NewUnit) {
     transcript_id: unit.transcriptId,
     extraction_job_id: unit.extractionJobId,
     unit_type: unit.unitType,
+    sub_type: storedSubType(unit),
     title: unit.title,
     body: unit.body,
     review_state: "proposed",
@@ -474,6 +484,7 @@ function mapUnit(row: Row): KnowledgeUnit {
     transcriptId: text(row, "transcript_id"),
     extractionJobId: nullableText(row, "extraction_job_id"),
     unitType: text(row, "unit_type") as KnowledgeUnit["unitType"],
+    subType: nullableText(row, "sub_type"),
     title: text(row, "title"),
     body: text(row, "body"),
     reviewState: text(row, "review_state") as KnowledgeUnit["reviewState"],

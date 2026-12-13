@@ -5,7 +5,7 @@ import { formatWhen, knownApproval, knownList, knownText, reviewLabel, reviewTon
 
 export type ShownUnit = {
   id?: string;
-  unitType: UnitType;
+  unitType: UnitType | "DES";
   title: string;
   body: string;
   sourceExcerpt: string | null;

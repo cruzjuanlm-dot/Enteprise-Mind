@@ -37,6 +37,10 @@ const v2SchemaSql = fs.readFileSync(
   path.join(root, "supabase/migrations/20261213120000_v2_schema_private_transcripts.sql"),
   "utf8",
 );
+const desPackSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261213130000_des_pack_storage.sql"),
+  "utf8",
+);
 
 async function coreDatabase(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pgcrypto } });
@@ -64,6 +68,7 @@ test("entities migration and seed apply on a fresh local database", { timeout: 1
   await db.exec(meetingsSql);
   await db.exec(projectionSql);
   await db.exec(v2SchemaSql);
+  await db.exec(desPackSql);
   await db.exec(seedSql);
 
   const tables = await db.query<{ relname: string; relrowsecurity: boolean }>(
@@ -132,6 +137,7 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
   await db.exec(triggerPathSql);
   await db.exec(workspaceSql);
   await db.exec(v2SchemaSql);
+  await db.exec(desPackSql);
   await db.exec(seedPilot);
   await db.exec(seedSql);
   await db.exec(seedMeetings);
@@ -174,7 +180,7 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
   );
   assert.deepEqual(
     enumLabels.rows.map((row) => row.enumlabel),
-    ["DEC", "REQ", "ARC", "BR", "WF", "DS", "OQ"],
+    ["DEC", "REQ", "ARC", "BR", "WF", "DS", "OQ", "DES"],
   );
 
   const statuses = await db.query<{ status: string }>(

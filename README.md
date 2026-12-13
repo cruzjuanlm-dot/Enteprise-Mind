@@ -109,6 +109,8 @@ A second slice stores governed writing in git and entity rows for a fictional co
 
 `20261213120000_v2_schema_private_transcripts.sql` is approved for hosted Supabase. Juan applies it by hand. It keeps transcript text, upserts the private `transcript-payloads` bucket, limits transcript rows to the owner (`owner = auth.uid()`) and the service role, drops `authenticated_read` on `public.transcripts` (a NULL owner is then service-role only), and applies the v2 unit id, status, and `unit_type` enum changes. It does not ALTER, GRANT, REVOKE, or CREATE POLICY on `storage.objects` (hosted postgres is not the owner). Paste `supabase/dashboard/transcript_payloads_storage_policies.sql` in the SQL editor for those policies, or create them under Storage > Policies. It does not drop `public.transcripts` or delete stored payloads.
 
+`20261213130000_des_pack_storage.sql` is written and **not applied**. It adds `DES` to `flux.unit_type` and to `unit_refs` type and id checks, and it stores `sub_type` on DES rows. A DES row must use one of the six des-pack sub types. Other types keep `sub_type` null. Do not run it against a hosted database until that review.
+
 `supabase/migrations/20261124120000_meetings.sql` adds meetings, bots, hash-only meeting artifacts, and action items. `calendar_event_id` stores the Recall calendar event id when Calendar V2 schedules a bot. It stays null for a manual deploy. No new migration is required. Apply the chain locally, then `supabase/seed.sql`, `supabase/seed_entities.sql`, and `supabase/seed_meetings.sql`. Do not apply it to a hosted project.
 
 ## Meeting bot

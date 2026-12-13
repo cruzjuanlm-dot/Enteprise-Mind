@@ -19,6 +19,20 @@ export type JobKind = (typeof JOB_KINDS)[number];
 export const UNIT_TYPES = ["DEC", "REQ", "ARC", "BR", "WF", "DS", "OQ"] as const;
 export type UnitType = (typeof UNIT_TYPES)[number];
 
+export const DES_SUB_TYPES = [
+  "ui-screen",
+  "ui-component",
+  "product-spec",
+  "brand-asset",
+  "dashboard-artifact",
+  "org-design",
+] as const;
+export type DesSubType = (typeof DES_SUB_TYPES)[number];
+
+export function isDesSubType(value: string | null | undefined): value is DesSubType {
+  return typeof value === "string" && (DES_SUB_TYPES as readonly string[]).includes(value);
+}
+
 export const REVIEW_STATES = ["proposed", "accepted", "edited", "rejected", "merged"] as const;
 export type ReviewState = (typeof REVIEW_STATES)[number];
 
@@ -106,7 +120,8 @@ export type KnowledgeUnit = {
   projectId: string | null;
   transcriptId: string;
   extractionJobId: string | null;
-  unitType: UnitType;
+  unitType: UnitType | "DES";
+  subType: string | null;
   title: string;
   body: string;
   reviewState: ReviewState;

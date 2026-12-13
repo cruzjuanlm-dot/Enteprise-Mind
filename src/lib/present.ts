@@ -1,6 +1,6 @@
 import type { FieldPresence, JobStatus, ReviewState, TenantRole, UnitType } from "./domain";
 
-export const UNIT_LABEL: Record<UnitType, string> = {
+export const UNIT_LABEL: Record<UnitType | "DES", string> = {
   DEC: "Decision",
   REQ: "Requirement",
   ARC: "Architecture",
@@ -8,6 +8,7 @@ export const UNIT_LABEL: Record<UnitType, string> = {
   WF: "Workflow",
   DS: "Data Source",
   OQ: "Open question",
+  DES: "Design specification",
 };
 
 export const ERROR_TEXT: Record<string, string> = {

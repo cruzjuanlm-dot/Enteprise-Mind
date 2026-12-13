@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { createAdapters } from "./adapters/config";
 import type { ModelAdapter } from "./adapters/types";
 import { canIngest, canManageJobs, canReadProject, canSeeJobs } from "./authz";
-import { AppError, type Actor, type FilingKind, type Job, type KnowledgeUnit } from "./domain";
+import { AppError, isDesSubType, type Actor, type FilingKind, type Job, type KnowledgeUnit } from "./domain";
 import { PAYLOAD_LIMIT } from "./env";
 import { detectFormat, normalizeTranscript } from "./normalize";
 import type { Repository } from "./repository";
@@ -200,7 +200,7 @@ export async function runExtraction(
         throw new Error("AI-extracted DES units must stay Proposed.");
       }
     }
-    const stored = fresh.filter((draft) => draft.unitType !== "DES");
+    const stored = fresh.filter((draft) => draft.unitType !== "DES" || isDesSubType(draft.subType));
     if (stored.length > 0) {
       await repo.insertUnits(
         stored.map((draft) => ({
