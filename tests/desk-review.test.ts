@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
-import { addCompilation, catalogTypeFor } from "../src/lib/desk/compile";
+import { addCompilation } from "../src/lib/desk/compile";
+import { extractDeterministic } from "../src/lib/extract";
 import { searchUnits, visibleUnits } from "../src/lib/desk/read";
 import { approveProposal, promoteUnit, rejectProposal, saveProposal } from "../src/lib/desk/review";
 import { KILNWATCH_SAMPLE } from "../src/lib/desk/sample";
@@ -21,13 +22,23 @@ function gitIds(): string[] {
   return collectUnits(root).map((unit) => unit.id);
 }
 
-test("catalog types follow the labeled block", () => {
-  assert.equal(catalogTypeFor("design_decision"), "DEC");
-  assert.equal(catalogTypeFor("pending_task"), "REQ");
-  assert.equal(catalogTypeFor("architecture"), "ARC");
-  assert.equal(catalogTypeFor("open_question"), "OQ");
-  assert.equal(catalogTypeFor("risk"), "OQ");
-  assert.equal(catalogTypeFor("glossary_term"), "BR");
+test("labeled blocks map onto the seven type codes", () => {
+  const units = extractDeterministic(
+    [
+      "Design decision: Keep the curve",
+      "Pending task: Publish the checklist",
+      "Architecture: Split the portal",
+      "Open question: Who owns the bench",
+      "Risk: A recording could be stored",
+      "Glossary: Hold point",
+      "Data source: Firing curve table",
+      "Workflow: Calibration check",
+    ].join("\n\n"),
+  );
+  assert.deepEqual(
+    units.map((unit) => unit.unitType),
+    ["DEC", "REQ", "ARC", "OQ", "OQ", "BR", "DS", "WF"],
+  );
 });
 
 test("compile, edit, approve, reject, and promote a Kilnwatch transcript", () => {
@@ -55,7 +66,7 @@ test("compile, edit, approve, reject, and promote a Kilnwatch transcript", () =>
   const approved = approveProposal(edited.state, decision.id, {}, gitIds(), entityIds(), now);
   assert.equal(approved.ok, true);
   if (!approved.ok) return;
-  assert.match(approved.value.id, /^kilnwatch-c[a-f0-9]{8}-DEC-001$/);
+  assert.match(approved.value.id, /^kilnwatch-c[a-f0-9]{8}-DEC-01$/);
   assert.equal(approved.value.scope, "project");
   assert.equal(approved.value.status, "accepted");
   assert.ok(approved.value.entities.includes("project.kilnwatch"));
@@ -80,7 +91,7 @@ test("compile, edit, approve, reject, and promote a Kilnwatch transcript", () =>
   assert.equal(accepted?.scope, "company");
   assert.equal(accepted?.origin, "session");
   assert.equal(visible.some((unit) => unit.title.startsWith("Publish the bench checklist")), false);
-  assert.ok(visible.some((unit) => unit.id === "kilnwatch-seed-DEC-001"));
+  assert.ok(visible.some((unit) => unit.id === "kilnwatch-seed-DEC-01"));
 
   const names = new Map(loadSeedEntities(root).map((entity) => [entity.id, entity.name]));
   const found = searchUnits(visible, "recordings stay out of the teaching release", names);
@@ -115,14 +126,14 @@ test("a repeated transcript does not propose a second set", () => {
 });
 
 test("company scope on a git unit is a tag and the path stays put", () => {
-  const id = "kilnwatch-seed-DEC-001";
+  const id = "kilnwatch-seed-DEC-01";
   const promoted = promoteUnit(emptyDesk(), id, new Set(gitIds()), "govern");
   assert.equal(promoted.ok, true);
   const visible = visibleUnits(root, promoted.state);
   const unit = visible.find((item) => item.id === id);
   assert.equal(unit?.scope, "company");
   assert.equal(unit?.domain, "govern");
-  assert.equal(unit?.path, "projects/kilnwatch/units/kilnwatch-seed-DEC-001.md");
+  assert.equal(unit?.path, "projects/kilnwatch/units/kilnwatch-seed-DEC-01.md");
   assert.equal(unit?.origin, "git");
 });
 

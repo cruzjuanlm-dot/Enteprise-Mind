@@ -19,7 +19,7 @@ These are the same five numbers as the board report on the Hearthline example pa
 | Axis | Score (0–5) | Evidence |
 | --- | --- | --- |
 | Common language | 4 | Units use the same type codes and the same rule about recordings. The sponsor has not finished the language course. |
-| Asset register | 4 | Five accepted units, each with an owner. |
+| Asset register | 4 | Five Confirmed units, each with an owner. |
 | Debt register | 2 | Two rows. The learner map is still unsigned. |
-| Value sessions | 3 | One governed handoff (kilnwatch-handoff-BR-001). The sample report counts 4 sessions. The practice is not yet regular. |
+| Value sessions | 3 | One governed handoff (kilnwatch-handoff-BR-01). The sample report counts 4 sessions. The practice is not yet regular. |
 | Certified people | 2 | One active public mark in the prototype: FLX-P-1042. Coverage on the project is thin. |

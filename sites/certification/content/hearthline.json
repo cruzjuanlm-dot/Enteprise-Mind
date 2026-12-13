@@ -17,10 +17,10 @@
     { "axis": "Certified people", "score": 2 }
   ],
   "notes": {
-    "assets": "Five accepted units under projects/kilnwatch/units/.",
+    "assets": "Five Confirmed units under projects/kilnwatch/units/.",
     "debt": "Glaze Notebook is named and is not on the path. The learner map is not signed.",
     "certified": "One active public credential in this prototype: FLX-P-1042, Mara Ellison, Practitioner.",
     "velocity": "Sample median, in days, from arrival of knowledge to an accepted unit. Not computed from the files.",
-    "sessions": "Sample count for the board report. The governed handoff is kilnwatch-handoff-BR-001. The figure is not a git tally."
+    "sessions": "Sample count for the board report. The governed handoff is kilnwatch-handoff-BR-01. The figure is not a git tally."
   }
 }

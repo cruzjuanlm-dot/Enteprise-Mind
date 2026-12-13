@@ -9,8 +9,8 @@ This is the first build from the draft v0.2 PRD. It does not include the connect
 - Stores tenants, departments, projects, transcripts, knowledge units, job status, and review events in Supabase Postgres.
 - Keeps every row tenant-scoped. Projects belong to one department. A transcript can be unassigned, filed on a project, marked cross-functional, or filed as non-project.
 - Requires an authenticated user for application data. Row level security is enabled on the core tables. Reviewers accept or reject proposed units. Members see accepted units for projects they belong to, not proposed ones and not other projects.
-- Accepts transcripts through `POST /api/ingest`. The route stores the original payload, writes a transcript row, and enqueues extraction. It is not a client-side storage upload.
-- Runs extraction after the response. With no model key, a deterministic extractor reads labeled blocks and leaves missing owners, dependencies, systems, acceptance criteria, due dates, and approval requirements as unknown.
+- Accepts transcripts through `POST /api/ingest`. The route stores the raw transcript privately (the database row and the private `transcript-payloads` bucket) and a sha256 of that text, then enqueues extraction. Each proposed unit keeps the transcript id.
+- Runs extraction after the response. `LLM_ENABLED` defaults to off. While it is off, a deterministic extractor reads labeled blocks and leaves missing owners, dependencies, systems, acceptance criteria, due dates, and approval requirements as unknown. When it is on, `qwedia` mode calls Vercel AI Gateway. The default model is `openai/gpt-4.1-mini` unless `QWEDIA_MODEL` is set. On Vercel that call uses the runtime OIDC token. `flux` mode still posts to the customer endpoint.
 - Shows a review queue, job status, and minimal department and project pages.
 
 ## Local development
@@ -31,7 +31,7 @@ The local sign-in fixtures are `reviewer@local.test`, `member@local.test`, `admi
 
 Apply `supabase/migrations/20261108120000_core.sql` to the Supabase project, then `supabase/seed.sql` for the fictional Hearthline Instruments tenant, Field Systems department, and Sensor firmware review project. After a real user exists in Supabase Auth, insert a `tenant_memberships` row and, unless the role is admin, a `project_memberships` row. The seed file shows the columns. Do not put keys or passwords in that file.
 
-Create a private Storage bucket named `transcript-payloads` if the migration did not create it. The service role writes payloads. Ordinary users do not get a storage policy.
+`transcript-payloads` is a private bucket (`public` is false). Row level security allows the owning user and the service role to read and write transcript rows and objects in that bucket. Anon and other users cannot.
 
 ## Environment
 
@@ -42,9 +42,13 @@ Copy `.env.example` and set values only in a local untracked env file or in the 
 | `NEXT_PUBLIC_SUPABASE_URL` | For Supabase mode |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | For Supabase mode |
 | `SUPABASE_SERVICE_ROLE_KEY` | For Supabase mode, backend jobs only |
-| `EXTRACTION_MODEL_API_KEY` | Optional. Unset uses the deterministic extractor |
-| `EXTRACTION_MODEL_BASE_URL` | Required only when a model key is set. OpenAI-compatible `/chat/completions` base |
-| `EXTRACTION_MODEL` | Optional model name |
+| `EXTRACTION_MODEL_API_KEY` | Optional. Used only by `flux` mode when `LLM_ENABLED` is on. No key is committed |
+| `EXTRACTION_MODEL` | Optional model name for the customer `flux` endpoint |
+| `FLUX_MODEL_MODE` | Optional `qwedia` (default) or `flux` |
+| `QWEDIA_MODEL` | Optional `provider/model` for Qwedia through Vercel AI Gateway. Unset uses `openai/gpt-4.1-mini` |
+| `AI_GATEWAY_API_KEY` | Optional local placeholder. On Vercel, leave it unset so the runtime `VERCEL_OIDC_TOKEN` authenticates AI Gateway |
+| `FLUX_MODEL_BASE_URL` | Base URL for a customer model. Used only when `LLM_ENABLED` is on and the mode is `flux` |
+| `KNOWLEDGE_REPO` | Optional `owner/name`. When set, unit reads use the GitHub API. Unset reads the local working tree |
 | `ENTERPRISE_MIND_DATA_MODE` | Optional `memory` or `supabase` |
 | `RECALL_API_KEY` | Required to send a meeting bot. Server only |
 | `RECALL_REGION` | Required with the API key. Region slug for the Recall origin |
@@ -58,7 +62,7 @@ Copy `.env.example` and set values only in a local untracked env file or in the 
 | `FLUX_ADMIN_SECRET` | Required for `/admin`. Missing secret fails closed |
 | `GITHUB_TOKEN` or `FLUX_GITHUB_TOKEN` | Optional. Opens a draft pull request for meeting notes and for desk approvals. On a read-only host this is how an approved unit is saved |
 | `GITHUB_REPOSITORY` | Optional `owner/name`. Used with the token above. A GitHub `origin` remote is the fallback |
-| `LLM_ENABLED` | Leave empty or `false`. Meeting extraction does not call a model |
+| `LLM_ENABLED` | Optional. Unset, empty, or `false` keeps the model off. `true` allows ingest extraction through the model adapter. Qwedia mode then calls Vercel AI Gateway. Meeting extraction still refuses a model |
 | `FLUX_KNOWLEDGE_UNIT_INSTRUCTIONS` | Optional. Replaces the Flux Knowledge Custodian spec for extraction. Unset uses `src/lib/knowledge/instructions.ts` |
 
 The service role bypasses row level security. Application pages and review actions use the signed-in user session. The meeting bot uses the service role only when Supabase mode is on, and only on the server, because meeting tables are select-only for anonymous and signed-in users. Do not expose the service role key to the browser. A missing required variable fails closed.
@@ -95,7 +99,7 @@ A second slice stores governed writing in git and entity rows for a fictional co
 - `INDEX.md` is routing only. `npm run build-unit-index` regenerates it and the gitignored ledger `_control/ledgers/unit-index.json`.
 - `ontology/entities/*.schema.json` declares each entity type, its `x-source-of-truth` (`git`, `db`, or `both`), and the one-way `x-mirror-direction` a later sync would use. That sync is not built.
 - `ontology/schemas/` holds the unit and composition schemas. `ontology/relationships.yaml` lists the legal edges. Instance rows live in `ontology/seed/`.
-- `projects/{id}/units/{ProjectID}-{SourceIDShort}-{TypeCode}-{Seq}.md` is one knowledge unit. Type codes are `DEC`, `REQ`, `ARC`, `DS`, `BR`, `WF`, and `OQ`. `scope` is `project` or `company`. A company tag does not move the file. Company scope also sets `domain` (`market`, `acquire`, `deliver`, `retain`, `enable`, or `govern`), and the index lists that unit under the matching core route. Git history is the version log.
+- `projects/{id}/units/{ProjectID}-{SourceIDShort}-{TypeCode}-{Seq}.md` is one knowledge unit. Type codes are `DEC`, `REQ`, `ARC`, `BR`, `WF`, `DS`, and `OQ`. `DS` means Data Source. `Seq` is two digits, zero-padded, and contiguous per project, source, and type, starting at `01`. `scope` is `project` or `company`. A company tag does not move the file. Company scope also sets `domain` (`market`, `acquire`, `deliver`, `retain`, `enable`, or `govern`), and the index lists that unit under the matching core route. Schema version 2 adds `form` (`tutorial`, `how-to`, `reference`, `explanation`) and status `Confirmed`, `Proposed`, `Rejected`, `Superseded`, or `Unresolved`. Readers still open a version 1 file and migrate it: `draft` becomes `Proposed`, `accepted` becomes `Confirmed`, and `superseded` becomes `Superseded`. Git history is the version log.
 - `core/value-flow/{market,acquire,deliver,retain}`, `core/enable`, and `core/govern` describe company-scope routes. They do not hold unit files.
 - `_control/` holds run state, triage, ledgers, change logs, and id migrations.
 - `comps/<id>/COMP.md` groups units for one reading.
@@ -103,7 +107,7 @@ A second slice stores governed writing in git and entity rows for a fictional co
 - `/catalog` and `/catalog/[id]` are static pages. `/entities` reads Supabase when `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are set, and otherwise renders the seed JSON.
 - Apply local migrations in timestamp order: `20261108120000_core.sql`, `20261123120000_entities.sql`, `20261124120000_meetings.sql`, `20261125120000_admin_tokens.sql`, then `20261126120000_unit_refs_projection.sql`. Later files `20261201120000_expose_flux_schema.sql` and `20261201120100_flux_trigger_search_path.sql` follow. `20261211120000_meeting_workspace.sql` adds a nullable `workspace_id` on `flux.meetings` for the Google Meet form. Apply that file locally only after it is approved. Meetings still save when no workspace is chosen, because the column is omitted until then. `public.projects` is the pilot table. Catalog projects live in `public.entity_projects`. Do not apply these files to a hosted project.
 
-`20261108120000_core.sql` still creates `public.transcripts` and, when Storage exists, a private `transcript-payloads` bucket. That contradicts zero retention. Those objects are unchanged here.
+`20261213120000_v2_schema_private_transcripts.sql` is approved for hosted Supabase. Juan applies it by hand. It keeps transcript text, upserts the private `transcript-payloads` bucket, limits transcript rows to the owner (`owner = auth.uid()`) and the service role, drops `authenticated_read` on `public.transcripts` (a NULL owner is then service-role only), and applies the v2 unit id, status, and `unit_type` enum changes. It does not ALTER, GRANT, REVOKE, or CREATE POLICY on `storage.objects` (hosted postgres is not the owner). Paste `supabase/dashboard/transcript_payloads_storage_policies.sql` in the SQL editor for those policies, or create them under Storage > Policies. It does not drop `public.transcripts` or delete stored payloads.
 
 `supabase/migrations/20261124120000_meetings.sql` adds meetings, bots, hash-only meeting artifacts, and action items. `calendar_event_id` stores the Recall calendar event id when Calendar V2 schedules a bot. It stays null for a manual deploy. No new migration is required. Apply the chain locally, then `supabase/seed.sql`, `supabase/seed_entities.sql`, and `supabase/seed_meetings.sql`. Do not apply it to a hosted project.
 

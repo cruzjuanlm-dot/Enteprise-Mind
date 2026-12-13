@@ -1,12 +1,14 @@
 ---
-id: kilnwatch-handoff-BR-001
+schema_version: 2
+id: kilnwatch-handoff-BR-01
 title: Bench handoff for the calibration check
 type: BR
+form: reference
 scope: project
 project: project.kilnwatch
 source_id: source.handoff
 version: 1
-status: accepted
+status: Confirmed
 owner: person-role.studio-lead
 entities:
   - workflow.calibration-check

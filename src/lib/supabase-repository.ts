@@ -80,9 +80,11 @@ export class SupabaseRepository implements Repository {
     return rows[0] ? mapJob(rows[0], null) : null;
   }
 
-  async savePayload(path: string, body: string, contentType: string): Promise<void> {
+  async savePayload(path: string, body: string, contentType: string, ownerId: string): Promise<void> {
+    void ownerId;
     const key = path.replace(/^transcript-payloads\//, "");
-    const { error } = await this.service.storage.from("transcript-payloads").upload(key, body, {
+    const client = this.user ?? this.service;
+    const { error } = await client.storage.from("transcript-payloads").upload(key, body, {
       contentType,
       upsert: false,
     });
@@ -106,6 +108,8 @@ export class SupabaseRepository implements Repository {
         normalized_text: row.normalizedText,
         payload_storage_path: row.payloadStoragePath,
         payload_content_type: row.payloadContentType,
+        content_sha256: row.contentHash,
+        owner: row.createdBy,
         status: row.status,
         quarantine_reason: row.quarantineReason,
         created_by: row.createdBy,
@@ -366,7 +370,7 @@ export class SupabaseRepository implements Repository {
 }
 
 const TRANSCRIPT_COLUMNS =
-  "id, tenant_id, project_id, department_id, filing_kind, source_system, source_external_id, title, language, captured_at, normalized_text, payload_storage_path, payload_content_type, status, quarantine_reason, created_by, created_at";
+  "id, tenant_id, project_id, department_id, filing_kind, source_system, source_external_id, title, language, captured_at, normalized_text, payload_storage_path, payload_content_type, content_sha256, status, quarantine_reason, created_by, created_at";
 const JOB_COLUMNS =
   "id, tenant_id, kind, status, transcript_id, failure_reason, attempt_count, created_at, updated_at";
 const UNIT_COLUMNS =
@@ -435,6 +439,7 @@ function mapTranscript(row: Row, speakers: string[]): Transcript {
     normalizedText: text(row, "normalized_text"),
     payloadStoragePath: text(row, "payload_storage_path"),
     payloadContentType: text(row, "payload_content_type"),
+    contentHash: text(row, "content_sha256"),
     status: text(row, "status") as Transcript["status"],
     quarantineReason: nullableText(row, "quarantine_reason"),
     createdBy: nullableText(row, "created_by"),

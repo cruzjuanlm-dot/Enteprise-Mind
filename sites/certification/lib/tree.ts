@@ -46,15 +46,15 @@ export const exampleTree: TreeNode[] = [
           {
             name: "units/",
             children: [
-              { name: "kilnwatch-handoff-BR-001.md" },
-              { name: "kilnwatch-seed-ARC-001.md" },
+              { name: "kilnwatch-handoff-BR-01.md" },
+              { name: "kilnwatch-seed-ARC-01.md" },
               {
-                name: "kilnwatch-seed-DEC-001.md",
+                name: "kilnwatch-seed-DEC-01.md",
                 href: "#unit",
                 current: true,
               },
-              { name: "kilnwatch-seed-DS-001.md" },
-              { name: "kilnwatch-seed-WF-001.md" },
+              { name: "kilnwatch-seed-DS-01.md" },
+              { name: "kilnwatch-seed-WF-01.md" },
             ],
           },
         ],

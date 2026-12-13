@@ -1,12 +1,13 @@
 import type { FieldPresence, JobStatus, ReviewState, TenantRole, UnitType } from "./domain";
 
 export const UNIT_LABEL: Record<UnitType, string> = {
-  architecture: "Architecture",
-  design_decision: "Design decision",
-  pending_task: "Pending task",
-  risk: "Risk",
-  open_question: "Open question",
-  glossary_term: "Glossary term",
+  DEC: "Decision",
+  REQ: "Requirement",
+  ARC: "Architecture",
+  BR: "Business rule",
+  WF: "Workflow",
+  DS: "Data Source",
+  OQ: "Open question",
 };
 
 export const ERROR_TEXT: Record<string, string> = {

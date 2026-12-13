@@ -500,7 +500,7 @@ function SettingsList() {
     ["Data mode", settings.dataMode],
     ["Supabase", settings.supabaseConfigured ? "configured" : "not configured"],
     ["Extraction", settings.extraction],
-    ["LLM_ENABLED", "off"],
+    ["LLM_ENABLED", settings.llmEnabled ? "on" : "off"],
     ["Recall", settings.recallConfigured ? "configured" : "mocked on the meetings page"],
     ["Subscription", settings.subscriptionActive ? "active" : "inactive"],
     ["Admin secret", settings.adminSecretConfigured ? "set" : "unset"],

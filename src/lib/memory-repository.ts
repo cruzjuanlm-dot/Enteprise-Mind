@@ -11,10 +11,10 @@ type State = {
   grants: { tenantId: string; projectId: string; userId: string; canReadTranscripts: boolean }[];
   users: { id: string; email: string }[];
   transcripts: Transcript[];
+  payloads: Map<string, { body: string; contentType: string; ownerId: string }>;
   jobs: Job[];
   events: JobEvent[];
   units: KnowledgeUnit[];
-  payloads: Map<string, { body: string; contentType: string }>;
 };
 
 const globalStore = globalThis as typeof globalThis & {
@@ -77,8 +77,8 @@ export class MemoryRepository implements Repository {
     );
   }
 
-  async savePayload(path: string, body: string, contentType: string): Promise<void> {
-    this.state.payloads.set(path, { body, contentType });
+  async savePayload(path: string, body: string, contentType: string, ownerId: string): Promise<void> {
+    this.state.payloads.set(path, { body, contentType, ownerId });
   }
 
   async insertTranscript(row: NewTranscript): Promise<Transcript> {
@@ -251,6 +251,20 @@ export class MemoryRepository implements Repository {
       .map((unit) => this.withTitle(actor, unit));
   }
 
+  persistedRecords(): {
+    transcripts: Transcript[];
+    units: KnowledgeUnit[];
+    jobs: Job[];
+    payloads: { path: string; body: string; contentType: string; ownerId: string }[];
+  } {
+    return {
+      transcripts: this.state.transcripts.map((transcript) => ({ ...transcript, speakers: [...transcript.speakers] })),
+      units: this.state.units.map((unit) => ({ ...unit })),
+      jobs: this.state.jobs.map((job) => ({ ...job })),
+      payloads: [...this.state.payloads.entries()].map(([path, payload]) => ({ path, ...payload })),
+    };
+  }
+
   async reviewUnit(actor: Actor, unitId: string, action: "accept" | "reject"): Promise<KnowledgeUnit> {
     const unit = this.state.units.find((item) => item.id === unitId);
     if (!unit || !canReadUnit(actor, unit)) throw new AppError("not_found", 404);
@@ -364,11 +378,20 @@ function seedState(): State {
     ],
     grants: [reviewerGrant, memberGrant, outsiderGrant],
     transcripts: [],
+    payloads: new Map(),
     jobs: [],
     events: [],
     units: [],
-    payloads: new Map(),
   };
+}
+
+export function persistedRecords(repo: MemoryRepository): {
+  transcripts: Transcript[];
+  units: KnowledgeUnit[];
+  jobs: Job[];
+  payloads: { path: string; body: string; contentType: string; ownerId: string }[];
+} {
+  return repo.persistedRecords();
 }
 
 export function getMemoryRepository(): MemoryRepository {

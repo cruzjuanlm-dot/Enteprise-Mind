@@ -30,4 +30,4 @@ export function getHearthlineReport(): HearthlineReport {
   return hearthlineFile as HearthlineReport;
 }
 
-export const UNIT_SOURCE_PATH = "projects/kilnwatch/units/kilnwatch-seed-DEC-001.md";
+export const UNIT_SOURCE_PATH = "projects/kilnwatch/units/kilnwatch-seed-DEC-01.md";

@@ -16,14 +16,7 @@ export type JobStatus = (typeof JOB_STATUSES)[number];
 export const JOB_KINDS = ["ingest", "extraction", "execution"] as const;
 export type JobKind = (typeof JOB_KINDS)[number];
 
-export const UNIT_TYPES = [
-  "architecture",
-  "design_decision",
-  "pending_task",
-  "risk",
-  "open_question",
-  "glossary_term",
-] as const;
+export const UNIT_TYPES = ["DEC", "REQ", "ARC", "BR", "WF", "DS", "OQ"] as const;
 export type UnitType = (typeof UNIT_TYPES)[number];
 
 export const REVIEW_STATES = ["proposed", "accepted", "edited", "rejected", "merged"] as const;
@@ -86,6 +79,7 @@ export type Transcript = {
   normalizedText: string;
   payloadStoragePath: string;
   payloadContentType: string;
+  contentHash: string;
   status: "stored" | "quarantined";
   quarantineReason: string | null;
   createdBy: string | null;
@@ -185,7 +179,7 @@ export function executionFieldsReady(unit: Pick<
   | "duePresence"
   | "approvalPresence"
 >): boolean {
-  if (unit.unitType !== "design_decision" && unit.unitType !== "pending_task") return false;
+  if (unit.unitType !== "DEC" && unit.unitType !== "REQ") return false;
   return (
     unit.ownerPresence === "known" &&
     unit.dependenciesPresence === "known" &&

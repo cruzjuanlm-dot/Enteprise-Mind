@@ -491,6 +491,7 @@ function deps(
 
 function googleEnv(): NodeJS.ProcessEnv {
   return {
+    NODE_ENV: "test",
     RECALL_API_KEY: "recall-test-key",
     RECALL_REGION: "us-east-1",
     GOOGLE_OAUTH_CLIENT_ID: "client-id",

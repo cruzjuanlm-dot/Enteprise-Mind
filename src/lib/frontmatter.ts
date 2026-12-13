@@ -1,5 +1,7 @@
 import { parse } from "yaml";
 
+export const UNIT_SCHEMA_VERSION = 2;
+
 export const TYPE_CODES = ["DEC", "REQ", "ARC", "DS", "BR", "WF", "OQ"] as const;
 export type TypeCode = (typeof TYPE_CODES)[number];
 
@@ -8,6 +10,19 @@ export type UnitScope = (typeof SCOPES)[number];
 
 export const DOMAINS = ["market", "acquire", "deliver", "retain", "enable", "govern"] as const;
 export type UnitDomain = (typeof DOMAINS)[number];
+
+export const UNIT_FORMS = ["tutorial", "how-to", "reference", "explanation"] as const;
+export type UnitForm = (typeof UNIT_FORMS)[number];
+
+export const UNIT_STATUSES = ["Confirmed", "Proposed", "Rejected", "Superseded", "Unresolved"] as const;
+export type UnitStatus = (typeof UNIT_STATUSES)[number];
+
+// v1 files used lowercase lifecycle words. Readers map them onto schema v2.
+export const V1_STATUS_TO_V2: Record<string, UnitStatus> = {
+  draft: "Proposed",
+  accepted: "Confirmed",
+  superseded: "Superseded",
+};
 
 export const DOMAIN_ROUTE: Record<UnitDomain, string> = {
   market: "core/value-flow/market/",
@@ -37,7 +52,7 @@ export const TYPE_LABEL: Record<TypeCode, string> = {
   DEC: "Decision",
   REQ: "Requirement",
   ARC: "Architecture",
-  DS: "Design",
+  DS: "Data Source",
   BR: "Business rule",
   WF: "Workflow",
   OQ: "Open question",
@@ -47,13 +62,57 @@ export const TYPE_BLURB: Record<TypeCode, string> = {
   DEC: "A choice that governs later work.",
   REQ: "A requirement the work must meet.",
   ARC: "How systems are split and how they connect.",
-  DS: "A screen, sheet, or structure a person uses.",
+  DS: "A schema, endpoint, environment, or other data source.",
   BR: "A rule the work follows.",
   WF: "An SOP, training, or workflow how-to.",
-  OQ: "A question or source summary that is not settled.",
+  OQ: "A question that is not settled.",
 };
 
-const UNIT_ID = /^([a-z0-9]+(?:-[a-z0-9]+)*)-([a-z0-9]+)-(DEC|REQ|ARC|DS|BR|WF|OQ)-(\d{3})$/;
+// A v1 file may still use a three-digit sequence. v2 is exactly two digits.
+const UNIT_ID = /^([a-z0-9]+(?:-[a-z0-9]+)*)-([a-z0-9]+)-(DEC|REQ|ARC|DS|BR|WF|OQ)-(\d{2}|\d{3})$/;
+const V1_SEQ = /^(.*)-(DEC|REQ|ARC|DS|BR|WF|OQ)-(\d{3})$/;
+
+export function defaultForm(type: TypeCode): UnitForm {
+  if (type === "WF") return "how-to";
+  if (type === "DS" || type === "REQ" || type === "BR") return "reference";
+  return "explanation";
+}
+
+export function isTypeCode(value: unknown): value is TypeCode {
+  return typeof value === "string" && (TYPE_CODES as readonly string[]).includes(value);
+}
+
+export function migrateUnitId(id: string): string {
+  const match = V1_SEQ.exec(id);
+  if (!match) return id;
+  const seq = Number(match[3]);
+  if (!Number.isInteger(seq) || seq < 1 || seq > 99) return id;
+  return `${match[1]}-${match[2]}-${String(seq).padStart(2, "0")}`;
+}
+
+export function migrateUnitFrontmatter(input: Record<string, unknown>): Record<string, unknown> {
+  const data: Record<string, unknown> = { ...input };
+  if (typeof data.id === "string") data.id = migrateUnitId(data.id);
+  if (typeof data.supersedes === "string") data.supersedes = migrateUnitId(data.supersedes);
+  if (typeof data.status === "string" && data.status in V1_STATUS_TO_V2) {
+    data.status = V1_STATUS_TO_V2[data.status];
+  }
+  const legacy = data.schema_version !== UNIT_SCHEMA_VERSION;
+  data.schema_version = UNIT_SCHEMA_VERSION;
+  if (legacy && isTypeCode(data.type)) {
+    if (typeof data.form !== "string" || !(UNIT_FORMS as readonly string[]).includes(data.form)) {
+      data.form = defaultForm(data.type);
+    }
+    if (data.type === "DEC" || data.type === "REQ") {
+      if (data.dependencies === undefined) data.dependencies = "unknown";
+      if (data.systems_touched === undefined) data.systems_touched = "unknown";
+      if (data.acceptance_criteria === undefined) data.acceptance_criteria = "unknown";
+      if (data.due === undefined) data.due = "unknown";
+      if (data.approval === undefined) data.approval = "unknown";
+    }
+  }
+  return data;
+}
 
 export function parseFrontmatter(markdown: string): { data: Record<string, unknown>; body: string } {
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(markdown);
@@ -63,6 +122,11 @@ export function parseFrontmatter(markdown: string): { data: Record<string, unkno
     throw new Error("Frontmatter must be a mapping.");
   }
   return { data: data as Record<string, unknown>, body: match[2].replace(/^\n/, "") };
+}
+
+export function readUnitFrontmatter(markdown: string): { data: Record<string, unknown>; body: string } {
+  const parsed = parseFrontmatter(markdown);
+  return { data: migrateUnitFrontmatter(parsed.data), body: parsed.body };
 }
 
 export function asStrings(value: unknown, label: string): string[] {
@@ -103,5 +167,6 @@ export function nextUnitId(existingIds: Iterable<string>, projectId: string, sou
     const seq = Number(id.slice(prefix.length));
     if (Number.isInteger(seq) && seq > max) max = seq;
   }
-  return `${prefix}${String(max + 1).padStart(3, "0")}`;
+  if (max >= 99) throw new Error(`Sequence numbers stop at 99 for ${prefix.slice(0, -1)}.`);
+  return `${prefix}${String(max + 1).padStart(2, "0")}`;
 }

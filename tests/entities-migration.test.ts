@@ -21,6 +21,22 @@ const projectionSql = fs.readFileSync(
   "utf8",
 );
 const coreSql = fs.readFileSync(path.join(root, "supabase/migrations/20261108120000_core.sql"), "utf8");
+const exposeSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261201120000_expose_flux_schema.sql"),
+  "utf8",
+);
+const triggerPathSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261201120100_flux_trigger_search_path.sql"),
+  "utf8",
+);
+const workspaceSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261211120000_meeting_workspace.sql"),
+  "utf8",
+);
+const v2SchemaSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261213120000_v2_schema_private_transcripts.sql"),
+  "utf8",
+);
 
 async function coreDatabase(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pgcrypto } });
@@ -47,6 +63,7 @@ test("entities migration and seed apply on a fresh local database", { timeout: 1
   await db.exec(entitiesSql);
   await db.exec(meetingsSql);
   await db.exec(projectionSql);
+  await db.exec(v2SchemaSql);
   await db.exec(seedSql);
 
   const tables = await db.query<{ relname: string; relrowsecurity: boolean }>(
@@ -111,6 +128,10 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
   await db.exec(meetingsSql);
   await db.exec(adminSql);
   await db.exec(projectionSql);
+  await db.exec(exposeSql);
+  await db.exec(triggerPathSql);
+  await db.exec(workspaceSql);
+  await db.exec(v2SchemaSql);
   await db.exec(seedPilot);
   await db.exec(seedSql);
   await db.exec(seedMeetings);
@@ -129,6 +150,197 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
   assert.equal(pilot.rows[0]?.name, "Sensor firmware review");
   assert.equal(catalog.rows[0]?.name, "Kilnwatch teaching release");
   assert.equal(units.rows[0]?.count, 5);
+  const transcriptColumns = await db.query<{ column_name: string }>(
+    `select column_name
+     from information_schema.columns
+     where table_schema = 'flux' and table_name = 'transcripts'
+     order by column_name`,
+  );
+  for (const column of ["content_sha256", "normalized_text", "payload_storage_path", "owner"]) {
+    assert.equal(
+      transcriptColumns.rows.some((row) => row.column_name === column),
+      true,
+      column,
+    );
+  }
+
+  const enumLabels = await db.query<{ enumlabel: string }>(
+    `select e.enumlabel
+     from pg_enum e
+     join pg_type t on e.enumtypid = t.oid
+     join pg_namespace n on t.typnamespace = n.oid
+     where n.nspname = 'flux' and t.typname = 'unit_type'
+     order by e.enumsortorder`,
+  );
+  assert.deepEqual(
+    enumLabels.rows.map((row) => row.enumlabel),
+    ["DEC", "REQ", "ARC", "BR", "WF", "DS", "OQ"],
+  );
+
+  const statuses = await db.query<{ status: string }>(
+    "select distinct status from flux.unit_refs order by status",
+  );
+  assert.deepEqual(
+    statuses.rows.map((row) => row.status),
+    ["Confirmed"],
+  );
+
   assert.equal(transcripts.rows[0]?.count, 1);
+  await db.close();
+});
+
+test("v2 migration remaps hosted-shaped unit_refs and keeps a null-owner public transcript", { timeout: 120_000 }, async () => {
+  const db = await coreDatabase();
+  await db.exec("create extension if not exists pgcrypto");
+  await db.exec("create role service_role nologin bypassrls");
+  await db.exec(entitiesSql);
+  await db.exec(projectionSql);
+  await db.exec(`
+    create schema storage;
+    create table storage.buckets (
+      id text primary key,
+      name text not null,
+      public boolean not null
+    );
+    create table storage.objects (
+      id uuid primary key,
+      bucket_id text not null references storage.buckets (id),
+      name text not null,
+      owner uuid
+    );
+    alter table storage.objects enable row level security;
+
+    insert into flux.entity_projects (id, name, summary, status) values
+      ('project.kilnwatch', 'Kilnwatch teaching release', 'Teaching release.', 'active');
+
+    insert into flux.unit_refs (
+      id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path, commit_sha, supersedes
+    ) values
+      ('kilnwatch-seed-ARC-001', 'ARC', 'project', 'project.kilnwatch', 'source.seed', 'Kiln Ledger and Studio Portal stay separate', 1, 'accepted', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-ARC-001.md', null, null),
+      ('kilnwatch-seed-DS-001', 'DS', 'project', 'project.kilnwatch', 'source.seed', 'Studio firing sheet', 1, 'accepted', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DS-001.md', null, null),
+      ('kilnwatch-handoff-BR-001', 'BR', 'project', 'project.kilnwatch', 'source.handoff', 'Bench handoff for the calibration check', 1, 'accepted', 'person-role.studio-lead', 'projects/kilnwatch/units/kilnwatch-handoff-BR-001.md', null, null),
+      ('kilnwatch-seed-DEC-001', 'DEC', 'project', 'project.kilnwatch', 'source.seed', 'Firing recordings stay out of the database', 1, 'accepted', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DEC-001.md', null, null),
+      ('kilnwatch-seed-WF-001', 'WF', 'project', 'project.kilnwatch', 'source.seed', 'Calibration check procedure', 1, 'accepted', 'person-role.calibration-owner', 'projects/kilnwatch/units/kilnwatch-seed-WF-001.md', null, null);
+
+    insert into flux.unit_ref_entities (unit_id, entity_id) values
+      ('kilnwatch-seed-DEC-001', 'decision.no-recordings');
+
+    create table public.transcripts (
+      id uuid primary key,
+      normalized_text text,
+      owner uuid,
+      created_at timestamptz not null default now()
+    );
+    alter table public.transcripts enable row level security;
+    create policy authenticated_read on public.transcripts
+      for select to authenticated
+      using (true);
+    insert into public.transcripts (id, normalized_text, owner) values (
+      'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      'legacy hosted transcript',
+      null
+    );
+  `);
+
+  const before = await db.query<{ id: string; status: string }>(
+    "select id, status from flux.unit_refs order by id",
+  );
+  assert.equal(before.rows.length, 5);
+  assert.equal(
+    before.rows.every((row) => row.status === "accepted" && row.id.endsWith("-001")),
+    true,
+  );
+
+  await db.exec(v2SchemaSql);
+  await db.exec(v2SchemaSql);
+
+  const after = await db.query<{ id: string; status: string; unit_path: string }>(
+    "select id, status, unit_path from flux.unit_refs order by id",
+  );
+  assert.deepEqual(
+    after.rows.map((row) => row.id),
+    [
+      "kilnwatch-handoff-BR-01",
+      "kilnwatch-seed-ARC-01",
+      "kilnwatch-seed-DEC-01",
+      "kilnwatch-seed-DS-01",
+      "kilnwatch-seed-WF-01",
+    ],
+  );
+  assert.equal(after.rows.every((row) => row.status === "Confirmed"), true);
+  assert.equal(
+    after.rows.every((row) => row.unit_path.endsWith("-01.md")),
+    true,
+  );
+
+  const child = await db.query<{ unit_id: string }>(
+    "select unit_id from flux.unit_ref_entities",
+  );
+  assert.deepEqual(
+    child.rows.map((row) => row.unit_id),
+    ["kilnwatch-seed-DEC-01"],
+  );
+
+  await assert.rejects(
+    () =>
+      db.exec(`
+        insert into flux.unit_refs (
+          id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path
+        ) values (
+          'kilnwatch-seed-OQ-001', 'OQ', 'project', 'project.kilnwatch', 'source.seed',
+          'Should fail the two-digit id check', 1, 'Confirmed', 'person-role.catalog-editor',
+          'projects/kilnwatch/units/kilnwatch-seed-OQ-001.md'
+        )
+      `),
+    (error: unknown) => errorText(error).includes("unit_refs_id_type_check"),
+  );
+  await assert.rejects(
+    () =>
+      db.exec(`
+        insert into flux.unit_refs (
+          id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path
+        ) values (
+          'kilnwatch-seed-OQ-02', 'OQ', 'project', 'project.kilnwatch', 'source.seed',
+          'Should fail the v2 status check', 1, 'accepted', 'person-role.catalog-editor',
+          'projects/kilnwatch/units/kilnwatch-seed-OQ-02.md'
+        )
+      `),
+    (error: unknown) => errorText(error).includes("unit_refs_status_check"),
+  );
+
+  const legacy = await db.query<{ owner: string | null; content_sha256: string | null; count: number }>(
+    `select owner, content_sha256, 1::int as count from public.transcripts`,
+  );
+  assert.equal(legacy.rows.length, 1);
+  assert.equal(legacy.rows[0]?.owner, null);
+  assert.equal(typeof legacy.rows[0]?.content_sha256, "string");
+  assert.equal((legacy.rows[0]?.content_sha256 ?? "").length, 64);
+
+  const dropped = await db.query<{ count: number }>(
+    `select count(*)::int as count
+     from pg_policies
+     where schemaname = 'public' and tablename = 'transcripts' and policyname = 'authenticated_read'`,
+  );
+  assert.equal(dropped.rows[0]?.count, 0);
+
+  const ownerPolicies = await db.query<{ count: number }>(
+    `select count(*)::int as count
+     from pg_policies
+     where schemaname = 'public' and tablename = 'transcripts' and policyname like 'transcripts_owner_%'`,
+  );
+  assert.equal(ownerPolicies.rows[0]?.count, 4);
+
+  const bucket = await db.query<{ public: boolean }>(
+    "select public from storage.buckets where id = 'transcript-payloads'",
+  );
+  assert.equal(bucket.rows[0]?.public, false);
+
+  const objectPolicies = await db.query<{ count: number }>(
+    `select count(*)::int as count
+     from pg_policies
+     where schemaname = 'storage' and tablename = 'objects'`,
+  );
+  assert.equal(objectPolicies.rows[0]?.count, 0);
+
   await db.close();
 });

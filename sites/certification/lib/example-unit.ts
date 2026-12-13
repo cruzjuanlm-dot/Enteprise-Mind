@@ -10,7 +10,7 @@ export type ExampleUnit = {
 };
 
 export function vendoredUnitPath(): string {
-  return path.join(process.cwd(), "content", "example", "kilnwatch-seed-DEC-001.md");
+  return path.join(process.cwd(), "content", "example", "kilnwatch-seed-DEC-01.md");
 }
 
 export function repositoryUnitPath(): string {

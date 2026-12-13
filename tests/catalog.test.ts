@@ -85,11 +85,11 @@ test("the Hearthline catalog validates and keeps the migrated sample units", () 
   assert.deepEqual(
     units.map((unit) => [unit.id, unit.type, unit.scope, unit.project]),
     [
-      ["kilnwatch-handoff-BR-001", "BR", "project", "project.kilnwatch"],
-      ["kilnwatch-seed-ARC-001", "ARC", "project", "project.kilnwatch"],
-      ["kilnwatch-seed-DEC-001", "DEC", "project", "project.kilnwatch"],
-      ["kilnwatch-seed-DS-001", "DS", "project", "project.kilnwatch"],
-      ["kilnwatch-seed-WF-001", "WF", "project", "project.kilnwatch"],
+      ["kilnwatch-handoff-BR-01", "BR", "project", "project.kilnwatch"],
+      ["kilnwatch-seed-ARC-01", "ARC", "project", "project.kilnwatch"],
+      ["kilnwatch-seed-DEC-01", "DEC", "project", "project.kilnwatch"],
+      ["kilnwatch-seed-DS-01", "DS", "project", "project.kilnwatch"],
+      ["kilnwatch-seed-WF-01", "WF", "project", "project.kilnwatch"],
     ],
   );
 });

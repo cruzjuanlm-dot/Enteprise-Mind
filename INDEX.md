@@ -57,8 +57,8 @@ Company-scoped units stay in the project file. `domain` projects them onto a cor
 
 ## Unit routes
 
-- `kilnwatch-handoff-BR-001` → `projects/kilnwatch/units/kilnwatch-handoff-BR-001.md`
-- `kilnwatch-seed-ARC-001` → `projects/kilnwatch/units/kilnwatch-seed-ARC-001.md`
-- `kilnwatch-seed-DEC-001` → `projects/kilnwatch/units/kilnwatch-seed-DEC-001.md`
-- `kilnwatch-seed-DS-001` → `projects/kilnwatch/units/kilnwatch-seed-DS-001.md`
-- `kilnwatch-seed-WF-001` → `projects/kilnwatch/units/kilnwatch-seed-WF-001.md`
+- `kilnwatch-handoff-BR-01` → `projects/kilnwatch/units/kilnwatch-handoff-BR-01.md`
+- `kilnwatch-seed-ARC-01` → `projects/kilnwatch/units/kilnwatch-seed-ARC-01.md`
+- `kilnwatch-seed-DEC-01` → `projects/kilnwatch/units/kilnwatch-seed-DEC-01.md`
+- `kilnwatch-seed-DS-01` → `projects/kilnwatch/units/kilnwatch-seed-DS-01.md`
+- `kilnwatch-seed-WF-01` → `projects/kilnwatch/units/kilnwatch-seed-WF-01.md`

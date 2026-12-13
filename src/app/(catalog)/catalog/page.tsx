@@ -10,11 +10,11 @@ export const metadata = {
   description: "Governed Hearthline knowledge units, one file per unit.",
 };
 
-export default function CatalogPage() {
+export default async function CatalogPage() {
   const names = entityNames();
   const units = listUnits();
-  const governed: CatalogRow[] = units.map((unit) => {
-    const body = readUnit(unit).body.split("\n").find((line) => line.trim() && !line.startsWith("#")) ?? unit.title;
+  const governed: CatalogRow[] = await Promise.all(units.map(async (unit) => {
+    const body = (await readUnit(unit)).body.split("\n").find((line) => line.trim() && !line.startsWith("#")) ?? unit.title;
     return {
       id: unit.id,
       title: unit.title,
@@ -28,7 +28,7 @@ export default function CatalogPage() {
       sample: false,
       href: `/catalog/${unit.id}`,
     };
-  });
+  }));
   const sample: CatalogRow[] = SAMPLE_ITEMS.map((item) => ({
     id: item.id,
     title: item.title,

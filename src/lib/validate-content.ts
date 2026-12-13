@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { deniedTerms } from "./denylist";
-import { asDomain, asOptionalString, asStringList, parseFrontmatter, parseUnitId, projectSlug } from "./frontmatter";
+import { asDomain, asOptionalString, asStringList, migrateUnitFrontmatter, migrateUnitId, parseFrontmatter, parseUnitId, projectSlug } from "./frontmatter";
 import {
   appendOnlyWorkingTree,
   ledgerMismatchMessages,
@@ -168,8 +168,9 @@ export function validateRepository(root: string): Issue[] {
     if (!data) continue;
     const id = typeof data.id === "string" ? data.id : "";
     const parsedId = id ? parseUnitId(id) : null;
-    if (id && !parsedId) issues.push({ file, message: "Unit id must end with a type code and a three-digit sequence." });
-    if (id && file !== `projects/${path.posix.basename(path.posix.dirname(path.posix.dirname(file)))}/units/${id}.md`) {
+    if (id && !parsedId) issues.push({ file, message: "Unit id must end with a type code and a two-digit sequence." });
+    const onDiskId = path.posix.basename(file, ".md");
+    if (id && onDiskId !== id && migrateUnitId(onDiskId) !== id) {
       issues.push({ file, message: `Filename must be ${id}.md.` });
     }
     if (parsedId && data.type !== parsedId.type) {
@@ -179,7 +180,10 @@ export function validateRepository(root: string): Issue[] {
       try {
         const slug = projectSlug(data.project);
         const expected = `projects/${slug}/units/${id}.md`;
-        if (file !== expected) issues.push({ file, message: `Path must stay ${expected}.` });
+        const legacy = `projects/${slug}/units/${onDiskId}.md`;
+        if (file !== expected && !(onDiskId !== id && file === legacy && migrateUnitId(onDiskId) === id)) {
+          issues.push({ file, message: `Path must stay ${expected}.` });
+        }
         if (slug !== parsedId.projectSlug) {
           issues.push({ file, message: "Project slug in the id must match the project field." });
         }
@@ -231,6 +235,27 @@ export function validateRepository(root: string): Issue[] {
         meetingDate: asOptionalString(data.meeting_date),
         systemsTouched: asStringList(data.systems_touched),
         acceptanceCriteria: asOptionalString(data.acceptance_criteria),
+      });
+    }
+  }
+
+  const sequences = new Map<string, { file: string; seq: number }[]>();
+  for (const unit of parsedUnits) {
+    const id = typeof unit.data.id === "string" ? unit.data.id : "";
+    const parsed = id ? parseUnitId(id) : null;
+    if (!parsed || parsed.seq.length !== 2) continue;
+    const key = `${parsed.projectSlug}-${parsed.sourceShort}-${parsed.type}`;
+    const group = sequences.get(key) ?? [];
+    group.push({ file: unit.file, seq: Number(parsed.seq) });
+    sequences.set(key, group);
+  }
+  for (const [key, group] of sequences) {
+    const seqs = [...new Set(group.map((item) => item.seq))].sort((left, right) => left - right);
+    const contiguous = seqs.length > 0 && seqs.every((seq, index) => seq === index + 1);
+    if (!contiguous) {
+      issues.push({
+        file: group[0]?.file ?? key,
+        message: `Sequence for ${key} must be contiguous two-digit numbers starting at 01.`,
       });
     }
   }
@@ -316,7 +341,7 @@ export function validateUnitFile(
   }
   let data: Record<string, unknown>;
   try {
-    data = parseFrontmatter(markdown).data;
+    data = migrateUnitFrontmatter(parseFrontmatter(markdown).data);
   } catch (error) {
     issues.push({ file, message: error instanceof Error ? error.message : "Invalid frontmatter." });
     return issues;
@@ -503,7 +528,7 @@ function readUnitData(
   issues: Issue[],
 ): Record<string, unknown> | null {
   try {
-    const data = parseFrontmatter(fs.readFileSync(path.join(root, file), "utf8")).data;
+    const data = migrateUnitFrontmatter(parseFrontmatter(fs.readFileSync(path.join(root, file), "utf8")).data);
     if (validateUnit && !validateUnit(data)) {
       for (const error of validateUnit.errors ?? []) issues.push({ file, message: formatAjv(error) });
     }

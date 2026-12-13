@@ -22,7 +22,7 @@ The sponsor and the steward sign this before an AI or enterprise project starts.
 - Date: 2026-11-01 (UTC)
 - Standard version: Flux Standard v0.1 (Draft)
 - What will not start: a new workflow that writes firing curves into a second system, and any capture project, until the language course is finished and this record is signed.
-- What is not yet shared: the difference between a firing curve (the record) and a recording of the room (not the record). See unit `kilnwatch-seed-DEC-001`.
+- What is not yet shared: the difference between a firing curve (the record) and a recording of the room (not the record). See unit `kilnwatch-seed-DEC-01`.
 - Sponsor: not yet signed
 - Steward: not yet signed
 

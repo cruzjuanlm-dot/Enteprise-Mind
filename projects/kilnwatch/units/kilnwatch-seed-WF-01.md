@@ -1,12 +1,14 @@
 ---
-id: kilnwatch-seed-WF-001
+schema_version: 2
+id: kilnwatch-seed-WF-01
 title: Calibration check procedure
 type: WF
+form: how-to
 scope: project
 project: project.kilnwatch
 source_id: source.seed
 version: 1
-status: accepted
+status: Confirmed
 owner: person-role.calibration-owner
 entities:
   - workflow.calibration-check

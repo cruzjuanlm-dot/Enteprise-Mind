@@ -25,7 +25,7 @@ export default function ExamplePage() {
       <PageHeader
         kicker="Read-only sandbox"
         title="Hearthline example"
-        lede="Hearthline Instruments, Field Systems, project Kilnwatch. Fictional. The tree is the approved layout. One accepted unit is shown with its frontmatter. The radar and the board report use the same five scores."
+        lede="Hearthline Instruments, Field Systems, project Kilnwatch. Fictional. The tree is the approved layout. One Confirmed unit is shown with its frontmatter. The radar and the board report use the same five scores."
       />
       <nav className="toc" aria-label="On this page">
         <a href="#tree">Repository tree</a>

@@ -9,12 +9,17 @@ const entitiesSql = fs.readFileSync(path.join(root, "supabase/migrations/2026112
 const meetingsSql = fs.readFileSync(path.join(root, "supabase/migrations/20261124120000_meetings.sql"), "utf8");
 const seedEntities = fs.readFileSync(path.join(root, "supabase/seed_entities.sql"), "utf8");
 const seedMeetings = fs.readFileSync(path.join(root, "supabase/seed_meetings.sql"), "utf8");
+const zeroRetentionSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261213120000_v2_schema_private_transcripts.sql"),
+  "utf8",
+);
 
 test("meeting seed stores one standup, two action items, and one decision", { timeout: 120_000 }, async () => {
   const db = new PGlite();
   await db.exec(entitiesSql);
   await db.exec(meetingsSql);
   await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261126120000_unit_refs_projection.sql"), "utf8"));
+  await db.exec(zeroRetentionSql);
   await db.exec(seedEntities);
   await db.exec(seedMeetings);
 

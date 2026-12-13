@@ -29,24 +29,24 @@ test("custodian spec is the canonical prompt and the frontmatter example is clos
   assert.match(FLUX_KNOWLEDGE_CUSTODIAN_SPEC, /permanently discard the raw transcript/);
   assert.match(FLUX_KNOWLEDGE_CUSTODIAN_SPEC, /Source ID/);
 
-  const described = describeKnowledgeUnitInstructions({ env: {}, session: null });
+  const described = describeKnowledgeUnitInstructions({ env: { NODE_ENV: "test" }, session: null });
   assert.equal(described.source, "canonical");
   assert.equal(described.appendixPending, true);
   assert.equal(described.instructions, FLUX_KNOWLEDGE_CUSTODIAN_SPEC);
-  assert.equal(knowledgeUnitSystemPrompt({ env: {}, session: null }), FLUX_KNOWLEDGE_CUSTODIAN_SPEC);
+  assert.equal(knowledgeUnitSystemPrompt({ env: { NODE_ENV: "test" }, session: null }), FLUX_KNOWLEDGE_CUSTODIAN_SPEC);
 });
 
 test("env and session instructions stay on the prompt path and keep retention", () => {
   const envText = "Use the glossary. permanently discard the raw transcript. Cite each Source ID.";
   const fromEnv = describeKnowledgeUnitInstructions({
-    env: { FLUX_KNOWLEDGE_UNIT_INSTRUCTIONS: envText },
+    env: { NODE_ENV: "test", FLUX_KNOWLEDGE_UNIT_INSTRUCTIONS: envText },
     session: null,
   });
   assert.equal(fromEnv.source, "env");
   assert.match(fromEnv.instructions, /Use the glossary/);
 
   const fromSession = describeKnowledgeUnitInstructions({
-    env: { FLUX_KNOWLEDGE_UNIT_INSTRUCTIONS: envText },
+    env: { NODE_ENV: "test", FLUX_KNOWLEDGE_UNIT_INSTRUCTIONS: envText },
     session: "Session note without the retention phrases.",
   });
   assert.equal(fromSession.source, "session");
@@ -54,12 +54,12 @@ test("env and session instructions stay on the prompt path and keep retention", 
   assert.match(fromSession.instructions, /discard the raw transcript/i);
   assert.match(fromSession.instructions, /Source ID/);
 
-  const prompt = extractionModelSystemPrompt({}, null);
+  const prompt = extractionModelSystemPrompt({ NODE_ENV: "test" }, null);
   assert.match(prompt, /Flux Knowledge Custodian/);
   assert.match(prompt, /"units"/);
   assert.match(prompt, /Do not include the raw transcript/);
 
-  const extracted = runMeetingExtraction("Decision: Ship the queue\n", {}, null);
+  const extracted = runMeetingExtraction("Decision: Ship the queue\n", { NODE_ENV: "test" }, null);
   assert.equal(extracted.source, "canonical");
   assert.match(extracted.instructions, /Flux Knowledge Custodian/);
   assert.equal(extracted.notes.decisions[0]?.title, "Ship the queue");

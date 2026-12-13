@@ -162,32 +162,32 @@ insert into flux.entity_relationships (id, relationship_type, from_type, from_id
 on conflict (id) do nothing;
 
 insert into flux.unit_refs (id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path, commit_sha, supersedes) values
-  ('kilnwatch-seed-ARC-001', 'ARC', 'project', 'project.kilnwatch', 'source.seed', 'Kiln Ledger and Studio Portal stay separate', 1, 'accepted', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-ARC-001.md', null, null),
-  ('kilnwatch-seed-DS-001', 'DS', 'project', 'project.kilnwatch', 'source.seed', 'Studio firing sheet', 1, 'accepted', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DS-001.md', null, null),
-  ('kilnwatch-handoff-BR-001', 'BR', 'project', 'project.kilnwatch', 'source.handoff', 'Bench handoff for the calibration check', 1, 'accepted', 'person-role.studio-lead', 'projects/kilnwatch/units/kilnwatch-handoff-BR-001.md', null, null),
-  ('kilnwatch-seed-DEC-001', 'DEC', 'project', 'project.kilnwatch', 'source.seed', 'Firing recordings stay out of the database', 1, 'accepted', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DEC-001.md', null, null),
-  ('kilnwatch-seed-WF-001', 'WF', 'project', 'project.kilnwatch', 'source.seed', 'Calibration check procedure', 1, 'accepted', 'person-role.calibration-owner', 'projects/kilnwatch/units/kilnwatch-seed-WF-001.md', null, null)
+  ('kilnwatch-seed-ARC-01', 'ARC', 'project', 'project.kilnwatch', 'source.seed', 'Kiln Ledger and Studio Portal stay separate', 1, 'Confirmed', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-ARC-01.md', null, null),
+  ('kilnwatch-seed-DS-01', 'DS', 'project', 'project.kilnwatch', 'source.seed', 'Studio firing sheet', 1, 'Confirmed', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DS-01.md', null, null),
+  ('kilnwatch-handoff-BR-01', 'BR', 'project', 'project.kilnwatch', 'source.handoff', 'Bench handoff for the calibration check', 1, 'Confirmed', 'person-role.studio-lead', 'projects/kilnwatch/units/kilnwatch-handoff-BR-01.md', null, null),
+  ('kilnwatch-seed-DEC-01', 'DEC', 'project', 'project.kilnwatch', 'source.seed', 'Firing recordings stay out of the database', 1, 'Confirmed', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DEC-01.md', null, null),
+  ('kilnwatch-seed-WF-01', 'WF', 'project', 'project.kilnwatch', 'source.seed', 'Calibration check procedure', 1, 'Confirmed', 'person-role.calibration-owner', 'projects/kilnwatch/units/kilnwatch-seed-WF-01.md', null, null)
 on conflict (id) do nothing;
 
 insert into flux.unit_ref_entities (unit_id, entity_id) values
-  ('kilnwatch-seed-ARC-001', 'system.kiln-ledger'),
-  ('kilnwatch-seed-ARC-001', 'system.studio-portal'),
-  ('kilnwatch-seed-ARC-001', 'system.glaze-notebook'),
-  ('kilnwatch-seed-ARC-001', 'integration.ledger-to-portal'),
-  ('kilnwatch-seed-DS-001', 'system.studio-portal'),
-  ('kilnwatch-seed-DS-001', 'use-case.instructor-opens-curve'),
-  ('kilnwatch-seed-DS-001', 'table-schema.firing-curve'),
-  ('kilnwatch-handoff-BR-001', 'workflow.calibration-check'),
-  ('kilnwatch-handoff-BR-001', 'person-role.calibration-owner'),
-  ('kilnwatch-handoff-BR-001', 'person-role.studio-lead'),
-  ('kilnwatch-handoff-BR-001', 'environment.kiln-ledger-bench'),
-  ('kilnwatch-seed-DEC-001', 'decision.no-recordings'),
-  ('kilnwatch-seed-DEC-001', 'requirement.studio-sees-own-curve'),
-  ('kilnwatch-seed-DEC-001', 'data-source.firing-curves'),
-  ('kilnwatch-seed-WF-001', 'workflow.calibration-check'),
-  ('kilnwatch-seed-WF-001', 'environment.kiln-ledger-bench'),
-  ('kilnwatch-seed-WF-001', 'person-role.calibration-owner'),
-  ('kilnwatch-seed-WF-001', 'system.kiln-ledger')
+  ('kilnwatch-seed-ARC-01', 'system.kiln-ledger'),
+  ('kilnwatch-seed-ARC-01', 'system.studio-portal'),
+  ('kilnwatch-seed-ARC-01', 'system.glaze-notebook'),
+  ('kilnwatch-seed-ARC-01', 'integration.ledger-to-portal'),
+  ('kilnwatch-seed-DS-01', 'system.studio-portal'),
+  ('kilnwatch-seed-DS-01', 'use-case.instructor-opens-curve'),
+  ('kilnwatch-seed-DS-01', 'table-schema.firing-curve'),
+  ('kilnwatch-handoff-BR-01', 'workflow.calibration-check'),
+  ('kilnwatch-handoff-BR-01', 'person-role.calibration-owner'),
+  ('kilnwatch-handoff-BR-01', 'person-role.studio-lead'),
+  ('kilnwatch-handoff-BR-01', 'environment.kiln-ledger-bench'),
+  ('kilnwatch-seed-DEC-01', 'decision.no-recordings'),
+  ('kilnwatch-seed-DEC-01', 'requirement.studio-sees-own-curve'),
+  ('kilnwatch-seed-DEC-01', 'data-source.firing-curves'),
+  ('kilnwatch-seed-WF-01', 'workflow.calibration-check'),
+  ('kilnwatch-seed-WF-01', 'environment.kiln-ledger-bench'),
+  ('kilnwatch-seed-WF-01', 'person-role.calibration-owner'),
+  ('kilnwatch-seed-WF-01', 'system.kiln-ledger')
 on conflict (unit_id, entity_id) do nothing;
 
 commit;

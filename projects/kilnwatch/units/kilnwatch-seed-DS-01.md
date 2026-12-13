@@ -1,12 +1,14 @@
 ---
-id: kilnwatch-seed-DS-001
+schema_version: 2
+id: kilnwatch-seed-DS-01
 title: Studio firing sheet
 type: DS
+form: reference
 scope: project
 project: project.kilnwatch
 source_id: source.seed
 version: 1
-status: accepted
+status: Confirmed
 owner: person-role.catalog-editor
 entities:
   - system.studio-portal
@@ -17,7 +19,7 @@ supersedes: null
 
 ## What the sheet shows
 
-The studio firing sheet is one screen in Studio Portal. It shows the curve id, the studio code, the peak temperature, and the day the curve was logged. Those are the columns on the firing-curve table.
+The studio firing sheet is one screen in Studio Portal. It shows the curve id, the studio code, the peak temperature, and the day the curve was logged. Those are the columns on the firing-curve table. DS means Data Source.
 
 ## What the sheet leaves out
 
