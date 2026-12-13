@@ -21,6 +21,22 @@ const projectionSql = fs.readFileSync(
   "utf8",
 );
 const coreSql = fs.readFileSync(path.join(root, "supabase/migrations/20261108120000_core.sql"), "utf8");
+const exposeSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261201120000_expose_flux_schema.sql"),
+  "utf8",
+);
+const triggerPathSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261201120100_flux_trigger_search_path.sql"),
+  "utf8",
+);
+const workspaceSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261211120000_meeting_workspace.sql"),
+  "utf8",
+);
+const zeroRetentionSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261213120000_zero_retention.sql"),
+  "utf8",
+);
 
 async function coreDatabase(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pgcrypto } });
@@ -47,6 +63,7 @@ test("entities migration and seed apply on a fresh local database", { timeout: 1
   await db.exec(entitiesSql);
   await db.exec(meetingsSql);
   await db.exec(projectionSql);
+  await db.exec(zeroRetentionSql);
   await db.exec(seedSql);
 
   const tables = await db.query<{ relname: string; relrowsecurity: boolean }>(
@@ -111,6 +128,10 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
   await db.exec(meetingsSql);
   await db.exec(adminSql);
   await db.exec(projectionSql);
+  await db.exec(exposeSql);
+  await db.exec(triggerPathSql);
+  await db.exec(workspaceSql);
+  await db.exec(zeroRetentionSql);
   await db.exec(seedPilot);
   await db.exec(seedSql);
   await db.exec(seedMeetings);
@@ -129,6 +150,42 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
   assert.equal(pilot.rows[0]?.name, "Sensor firmware review");
   assert.equal(catalog.rows[0]?.name, "Kilnwatch teaching release");
   assert.equal(units.rows[0]?.count, 5);
+  const transcriptColumns = await db.query<{ column_name: string }>(
+    `select column_name
+     from information_schema.columns
+     where table_schema = 'flux' and table_name = 'transcripts'
+     order by column_name`,
+  );
+  assert.equal(
+    transcriptColumns.rows.some((row) => row.column_name === "content_sha256"),
+    true,
+  );
+  assert.equal(
+    transcriptColumns.rows.some((row) => row.column_name === "normalized_text"),
+    false,
+  );
+
+  const enumLabels = await db.query<{ enumlabel: string }>(
+    `select e.enumlabel
+     from pg_enum e
+     join pg_type t on e.enumtypid = t.oid
+     join pg_namespace n on t.typnamespace = n.oid
+     where n.nspname = 'flux' and t.typname = 'unit_type'
+     order by e.enumsortorder`,
+  );
+  assert.deepEqual(
+    enumLabels.rows.map((row) => row.enumlabel),
+    ["DEC", "REQ", "ARC", "BR", "WF", "DS", "OQ"],
+  );
+
+  const statuses = await db.query<{ status: string }>(
+    "select distinct status from flux.unit_refs order by status",
+  );
+  assert.deepEqual(
+    statuses.rows.map((row) => row.status),
+    ["Confirmed"],
+  );
+
   assert.equal(transcripts.rows[0]?.count, 1);
   await db.close();
 });

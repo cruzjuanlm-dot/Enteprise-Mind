@@ -41,5 +41,7 @@ test("the zero-retention migration is a file and is not executed", () => {
   assert.match(sql, /drop table if exists public\.transcripts/i);
   assert.match(sql, /transcript-payloads/);
   assert.match(sql, /content_sha256/);
+  assert.match(sql, /unit_type_v2/);
+  assert.match(sql, /design_decision/);
   assert.equal(sql.includes("XAI_API_KEY"), false);
 });
