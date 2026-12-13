@@ -11,6 +11,10 @@ import { ingest, runExtraction } from "../src/lib/pipeline";
 
 const root = path.resolve(import.meta.dirname, "..");
 const migrationPath = path.join(root, "supabase/migrations/20261213120000_v2_schema_private_transcripts.sql");
+const storagePoliciesPath = path.join(
+  root,
+  "supabase/dashboard/transcript_payloads_storage_policies.sql",
+);
 const TEXT = "Decision: Keep the curve id\nDetails: The curve id is the record.\n\ncanary-line-7721 the kiln hummed";
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -42,12 +46,24 @@ test("ingest stores the transcript text, its hash, and a unit pointer", async ()
   assert.equal(stored.units.every((unit) => unit.transcriptId === transcript.id), true);
 });
 
-test("the private transcript migration is a file and is not executed against a host", () => {
+test("the private transcript migration is approved for hosted and skips storage.objects DDL", () => {
   const sql = fs.readFileSync(migrationPath, "utf8");
-  assert.match(sql, /NOT APPLIED/);
-  assert.equal(/drop table if exists public\.transcripts/i.test(sql), false);
-  assert.equal(/delete from storage\.objects/i.test(sql), false);
-  assert.equal(/drop column if exists normalized_text/i.test(sql), false);
+  const statements = sql
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("--"))
+    .join("\n");
+  const storagePolicies = fs.readFileSync(storagePoliciesPath, "utf8");
+  assert.match(sql, /approved by the repo owner/);
+  assert.match(sql, /supabase_storage_admin/);
+  assert.match(sql, /authenticated_read/);
+  assert.match(sql, /service-role only/);
+  assert.equal(/alter table storage\.objects/i.test(statements), false);
+  assert.equal(/grant\b[^;]*storage\.objects/i.test(statements), false);
+  assert.equal(/revoke\b[^;]*storage\.objects/i.test(statements), false);
+  assert.equal(/create policy \w+ on storage\.objects/i.test(statements), false);
+  assert.equal(/drop table if exists public\.transcripts/i.test(statements), false);
+  assert.equal(/delete from storage\.objects/i.test(statements), false);
+  assert.equal(/drop column if exists normalized_text/i.test(statements), false);
   assert.match(sql, /transcript-payloads/);
   assert.match(sql, /public = false/);
   assert.match(sql, /owner = auth\.uid\(\)/);
@@ -55,6 +71,10 @@ test("the private transcript migration is a file and is not executed against a h
   assert.match(sql, /unit_type_v2/);
   assert.match(sql, /design_decision/);
   assert.equal(sql.includes("XAI_API_KEY"), false);
+  assert.match(storagePolicies, /Paste into the Supabase SQL editor/i);
+  assert.match(storagePolicies, /drop policy if exists transcript_payloads_select on storage\.objects/i);
+  assert.match(storagePolicies, /create policy transcript_payloads_select on storage\.objects/i);
+  assert.match(storagePolicies, /bucket_id = 'transcript-payloads' and owner = auth\.uid\(\)/i);
 });
 
 test("only the owner and the service role can read a private transcript", { timeout: 120_000 }, async () => {
@@ -84,9 +104,13 @@ test("only the owner and the service role can read a private transcript", { time
       body text
     );
     alter table storage.objects enable row level security;
+    grant usage on schema storage to authenticated, service_role;
+    grant select, insert, update, delete on storage.objects to authenticated;
+    grant all on storage.objects to service_role;
   `);
   await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261108120000_core.sql"), "utf8"));
   await db.exec(fs.readFileSync(migrationPath, "utf8"));
+  await db.exec(fs.readFileSync(storagePoliciesPath, "utf8"));
   await db.exec(`
     grant execute on function auth.uid() to anon, authenticated, service_role;
   `);
