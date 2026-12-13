@@ -158,15 +158,17 @@ test("entities fall back to seed JSON when Supabase is unset or unreadable", asy
 
 test("catalog pages read on each request and do not read the session", () => {
   const unitPage = fs.readFileSync(
-    path.join(root, "src/app/(catalog)/catalog/[id]/page.tsx"),
+    path.join(root, "src/app/(pilot)/knowledge-units/[id]/page.tsx"),
     "utf8",
   );
-  const catalogPage = fs.readFileSync(path.join(root, "src/app/(catalog)/catalog/page.tsx"), "utf8");
+  const catalogPage = fs.readFileSync(path.join(root, "src/app/(pilot)/knowledge-units/page.tsx"), "utf8");
+  const catalogRedirect = fs.readFileSync(path.join(root, "src/app/(catalog)/catalog/page.tsx"), "utf8");
   assert.match(unitPage, /force-dynamic/);
   assert.match(catalogPage, /force-dynamic/);
   assert.match(unitPage, /await listUnits\(\)/);
   assert.doesNotMatch(unitPage, /getContext|cookies\(/);
   assert.doesNotMatch(catalogPage, /getContext|cookies\(/);
+  assert.match(catalogRedirect, /redirect\("\/knowledge-units"\)/);
 });
 
 test("seed loaders use the bundled JSON when the files are not on disk", () => {

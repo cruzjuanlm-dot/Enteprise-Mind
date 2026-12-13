@@ -8,7 +8,7 @@ export const metadata = { title: "Sign in · Flux" };
 
 export default async function LoginPage() {
   const { actor, mode, repo } = await getContext();
-  if (actor) redirect("/review");
+  if (actor) redirect("/triage/reviews");
 
   const [tenant, other, project, restricted, otherProject] = await Promise.all([
     repo.getTenant(FIXTURES.pilotTenant),
