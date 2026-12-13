@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { projectsIn, visibleUnits } from "@/lib/desk/read";
+import { loadVisibleUnits, projectsIn } from "@/lib/desk/read";
 import { deskSnapshot } from "@/lib/desk/store";
 import { TYPE_LABEL } from "@/lib/frontmatter";
 import { loadSeedEntities } from "@/lib/ontology";
@@ -10,7 +10,8 @@ export const dynamic = "force-dynamic";
 export default async function WorkPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const names = new Map(loadSeedEntities().map((entity) => [entity.id, entity.name]));
-  const project = projectsIn(visibleUnits(process.cwd(), deskSnapshot()), names).find((item) => item.slug === slug);
+  const { units } = await loadVisibleUnits(deskSnapshot());
+  const project = projectsIn(units, names).find((item) => item.slug === slug);
   if (!project) notFound();
 
   return (

@@ -3,8 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "tsx scripts/build-unit-index.ts && next dev",
-    "prebuild": "tsx scripts/build-unit-index.ts",
+    "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",

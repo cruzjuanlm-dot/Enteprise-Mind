@@ -4,22 +4,17 @@ import { RichText } from "@/components/rich-text";
 import { entityNames, listUnits, readUnit } from "@/lib/catalog";
 import { TYPE_LABEL, type TypeCode } from "@/lib/frontmatter";
 
-export const dynamic = "force-static";
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return listUnits().map((unit) => ({ id: unit.id }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const unit = listUnits().find((item) => item.id === id);
+  const unit = (await listUnits()).find((item) => item.id === id);
   return { title: unit ? `${unit.title} · Flux` : "Unit · Flux" };
 }
 
 export default async function UnitPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const entry = listUnits().find((item) => item.id === id);
+  const entry = (await listUnits()).find((item) => item.id === id);
   if (!entry) notFound();
   const unit = await readUnit(entry);
   const names = entityNames();

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { areaBySlug, readAreaText, visibleUnits } from "@/lib/desk/read";
+import { areaBySlug, loadVisibleUnits, readAreaText } from "@/lib/desk/read";
 import { deskSnapshot } from "@/lib/desk/store";
 import { TYPE_LABEL } from "@/lib/frontmatter";
 
@@ -10,8 +10,9 @@ export default async function AreaPage({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const area = areaBySlug(slug);
   if (!area) notFound();
-  const units = visibleUnits(process.cwd(), deskSnapshot()).filter((unit) => unit.scope === "company" && unit.domain === area.slug);
-  const prose = readAreaText(process.cwd(), area);
+  const loaded = await loadVisibleUnits(deskSnapshot());
+  const units = loaded.units.filter((unit) => unit.scope === "company" && unit.domain === area.slug);
+  const prose = readAreaText(loaded.root, area);
 
   return (
     <main className="page">

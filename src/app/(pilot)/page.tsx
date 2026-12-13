@@ -1,21 +1,21 @@
 import Link from "next/link";
 import { listComps, listUnits } from "@/lib/catalog";
-import { CORE_AREAS, projectsIn, visibleUnits } from "@/lib/desk/read";
+import { CORE_AREAS, loadVisibleUnits, projectsIn } from "@/lib/desk/read";
 import { deskSnapshot } from "@/lib/desk/store";
 import { SAMPLE_ITEMS, captureQueue } from "@/lib/hearthline-fixtures";
 import { loadSeedEntities } from "@/lib/ontology";
 
 export const dynamic = "force-dynamic";
 
-export default function KnowledgePage() {
+export default async function KnowledgePage() {
   const state = deskSnapshot();
-  const units = visibleUnits(process.cwd(), state);
+  const { units } = await loadVisibleUnits(state);
   const names = new Map(loadSeedEntities().map((entity) => [entity.id, entity.name]));
   const projects = projectsIn(units, names);
   const company = units.filter((unit) => unit.scope === "company");
   const proposed = state.proposals.filter((proposal) => proposal.status === "proposed").length;
   const waiting = captureQueue().length;
-  const governed = listUnits().length;
+  const governed = (await listUnits()).length;
 
   return (
     <main>
@@ -55,7 +55,7 @@ export default function KnowledgePage() {
         </Link>
         <Link className="mini-metric" href="/catalog">
           <span>Compositions</span>
-          <strong>{listComps().length}</strong>
+          <strong>{(await listComps()).length}</strong>
           <small>Readings</small>
         </Link>
       </section>

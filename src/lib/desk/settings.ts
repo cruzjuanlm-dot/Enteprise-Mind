@@ -59,7 +59,7 @@ export function deskNotice(code: string | undefined): { tone: "danger" | "warnin
     case "read_only":
       return {
         tone: "danger",
-        text: "Nothing was saved. This server cannot write files. Set GITHUB_TOKEN or FLUX_GITHUB_TOKEN, and GITHUB_REPOSITORY, to open a draft pull request.",
+        text: "Nothing was saved. This server cannot write files. Set KNOWLEDGE_REPO and GITHUB_TOKEN or FLUX_GITHUB_TOKEN to open a draft pull request on the knowledge repository.",
       };
     case "not_saved":
       return { tone: "danger", text: "The unit was not saved. The draft pull request did not open." };

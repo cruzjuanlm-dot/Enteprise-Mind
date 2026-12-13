@@ -1,3 +1,4 @@
+import { createAdapters } from "@/lib/adapters/config";
 import { handleMcp } from "@/lib/mcp/handle";
 import { recallStoreForEnv } from "@/lib/recall/store";
 import { tokenStoreForEnv } from "@/lib/tokens/runtime";
@@ -10,7 +11,7 @@ async function respond(request: Request) {
     env: process.env,
     store: tokenStoreForEnv(),
     now: () => Date.now(),
-    root: process.cwd(),
+    root: await createAdapters().repo.workingTree(),
     fetch: globalThis.fetch,
     recallStore: recallStoreForEnv(process.env),
     recall: {

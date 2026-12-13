@@ -13,6 +13,7 @@ import { HEARTHLINE_ADMIN_ID, HEARTHLINE_EDITOR_ID } from "../src/lib/tokens/see
 import { FIXTURE_PEPPER } from "./fixtures/hearthline-tokens";
 
 const root = path.resolve(import.meta.dirname, "..");
+const knowledge = path.join(root, "tests/fixtures/knowledge");
 const NOW = Date.parse("2026-11-24T12:00:00.000Z");
 const SECRET = "admin-test-secret";
 
@@ -267,7 +268,7 @@ function rpc(
       env: env(),
       store,
       now: () => NOW,
-      root,
+      root: knowledge,
       fetch: fetchImpl,
       recallStore: recall,
       recall: { sleep: async () => undefined, schedule() { return undefined; } },

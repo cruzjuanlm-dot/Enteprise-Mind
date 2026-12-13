@@ -1,3 +1,4 @@
+import { prepareWriteRoot } from "../knowledge-checkout";
 import { collectUnits } from "../unit-index";
 import { loadSeedEntities } from "../ontology";
 import { addCompilation, type CompileOutcome } from "./compile";
@@ -63,10 +64,13 @@ export async function approveDeskProposal(
   deps: Partial<DeskPublishDeps> = {},
 ): Promise<DeskPersistResult<DeskUnit>> {
   const state = deskSnapshot();
-  const ids = [...gitUnitIds(root), ...state.units.map((unit) => unit.id)];
-  const outcome = approveProposal(state, id, patch, ids, knownEntityIds(root), now);
+  const publishDeps = resolveDeps(deps);
+  const appRoot = root;
+  const working = await prepareWriteRoot({ env: publishDeps.env, fetch: publishDeps.fetch, appRoot });
+  const ids = [...gitUnitIds(working), ...state.units.map((unit) => unit.id)];
+  const outcome = approveProposal(state, id, patch, ids, knownEntityIds(appRoot), now);
   if (!outcome.ok) return outcome;
-  const found = findPublishedUnit(root, {
+  const found = findPublishedUnit(working, {
     projectId: outcome.value.projectId,
     sourceId: outcome.value.sourceId,
     type: outcome.value.type,
@@ -75,10 +79,9 @@ export async function approveDeskProposal(
   const drafted = found
     ? { ...outcome.value, id: found.id, path: found.path, version: found.version }
     : outcome.value;
-  const publishDeps = resolveDeps(deps);
   let published: Awaited<ReturnType<typeof publishApprovedDeskUnit>>;
   try {
-    published = await publishApprovedDeskUnit({ root, unit: drafted, deps: publishDeps });
+    published = await publishApprovedDeskUnit({ root: working, appRoot, unit: drafted, deps: publishDeps });
   } catch (error) {
     logPublishFailure(error);
     return { ok: false, reason: "not_saved", state };
@@ -104,17 +107,21 @@ export async function promoteDeskUnit(
   deps: Partial<DeskPublishDeps> = {},
 ): Promise<DeskPersistResult<{ id: string; scope: "company"; domain: import("../frontmatter").UnitDomain }>> {
   const state = deskSnapshot();
-  const outcome = promoteUnit(state, id, new Set(gitUnitIds(root)), domain);
+  const publishDeps = resolveDeps(deps);
+  const appRoot = root;
+  const working = await prepareWriteRoot({ env: publishDeps.env, fetch: publishDeps.fetch, appRoot });
+  const outcome = promoteUnit(state, id, new Set(gitUnitIds(working)), domain);
   if (!outcome.ok) return outcome;
   const session = outcome.state.units.find((unit) => unit.id === id) ?? null;
   let published: Awaited<ReturnType<typeof publishPromotedDeskUnit>>;
   try {
     published = await publishPromotedDeskUnit({
-      root,
+      root: working,
+      appRoot,
       id,
       domain: outcome.value.domain,
       session,
-      deps: resolveDeps(deps),
+      deps: publishDeps,
     });
   } catch (error) {
     logPublishFailure(error);

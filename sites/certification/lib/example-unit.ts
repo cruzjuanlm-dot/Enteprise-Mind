@@ -14,7 +14,7 @@ export function vendoredUnitPath(): string {
 }
 
 export function repositoryUnitPath(): string {
-  return path.join(process.cwd(), "..", "..", UNIT_SOURCE_PATH);
+  return path.join(process.cwd(), "..", "..", "tests/fixtures/knowledge", UNIT_SOURCE_PATH);
 }
 
 export function loadExampleUnit(): ExampleUnit {

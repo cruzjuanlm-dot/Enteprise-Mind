@@ -7,6 +7,8 @@ import { createAdapters } from "../src/lib/adapters/config";
 import { createDatabaseAdapter } from "../src/lib/adapters/database";
 import { createModelAdapter, stubModelAdapter } from "../src/lib/adapters/model";
 import { createRepoAdapter } from "../src/lib/adapters/repo";
+import { KnowledgeRepoUnsetError } from "../src/lib/knowledge-repo";
+import { RUN_STATE_PATH, renderRunState } from "../src/lib/run-state";
 import { DEFAULT_QWEDIA_MODEL } from "../src/lib/llm";
 
 function env(values: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
@@ -265,6 +267,114 @@ test("unit reads use the GitHub API when KNOWLEDGE_REPO is set", async () => {
   });
   assert.equal(await repo.readText("projects/kilnwatch/units/note.md"), "remote unit");
   assert.match(url, /\/repos\/hearthline\/kilnwatch-notes\/contents\/projects\/kilnwatch\/units\/note.md$/);
+});
+
+test("production refuses unit reads and writes when KNOWLEDGE_REPO is unset", async () => {
+  const repo = createRepoAdapter({
+    env: env({ VERCEL_ENV: "production" }),
+    root: os.tmpdir(),
+  });
+  await assert.rejects(() => repo.readText("INDEX.md"), (error: unknown) => error instanceof KnowledgeRepoUnsetError);
+  await assert.rejects(() => repo.workingTree(), (error: unknown) => error instanceof KnowledgeRepoUnsetError);
+  await assert.rejects(
+    () =>
+      repo.commitKnowledgeFiles({
+        root: os.tmpdir(),
+        env: env({ VERCEL_ENV: "production" }),
+        fetch: fetch,
+        files: new Map([["INDEX.md", "index\n"]]),
+        branch: "flux/note",
+        title: "Draft",
+        body: "body",
+      }),
+    (error: unknown) => error instanceof KnowledgeRepoUnsetError,
+  );
+});
+
+test("KNOWLEDGE_REF is sent on the contents request", async () => {
+  const payload = Buffer.from("pinned unit", "utf8").toString("base64");
+  let url = "";
+  const fetchImpl = (async (input: RequestInfo | URL) => {
+    url = String(input);
+    return new Response(JSON.stringify({ encoding: "base64", content: payload }), { status: 200 });
+  }) as typeof fetch;
+  const repo = createRepoAdapter({
+    env: env({ KNOWLEDGE_REPO: "hearthline/kilnwatch-notes", KNOWLEDGE_REF: "abc123" }),
+    root: os.tmpdir(),
+    fetch: fetchImpl,
+  });
+  assert.equal(await repo.readText("projects/kilnwatch/units/note.md"), "pinned unit");
+  assert.match(url, /[?&]ref=abc123$/);
+});
+
+test("a read downloads the knowledge tree instead of the app checkout", async () => {
+  const payload = Buffer.from("remote unit", "utf8").toString("base64");
+  const fetchImpl = (async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.endsWith("/repos/hearthline/kilnwatch-notes")) {
+      return Response.json({ default_branch: "main" });
+    }
+    if (url.includes("/git/trees/main")) {
+      return Response.json({
+        tree: [{ path: "projects/kilnwatch/units/note.md", type: "blob", sha: "abc" }],
+      });
+    }
+    if (url.endsWith("/git/blobs/abc")) {
+      return Response.json({ encoding: "base64", content: payload });
+    }
+    throw new Error(`unexpected ${url}`);
+  }) as typeof fetch;
+  const repo = createRepoAdapter({
+    env: env({ KNOWLEDGE_REPO: "hearthline/kilnwatch-notes" }),
+    root: os.tmpdir(),
+    fetch: fetchImpl,
+  });
+  const tree = await repo.workingTree();
+  assert.equal(fs.readFileSync(path.join(tree, "projects/kilnwatch/units/note.md"), "utf8"), "remote unit");
+  assert.equal(tree.includes(os.tmpdir()), true);
+});
+
+test("draft pull requests and the run-state lock target KNOWLEDGE_REPO", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flux-knowledge-write-"));
+  fs.mkdirSync(path.join(dir, "_control"), { recursive: true });
+  fs.writeFileSync(path.join(dir, RUN_STATE_PATH), renderRunState(1, "Writer read this."));
+  const urls: string[] = [];
+  const blobs: string[] = [];
+  const fetchImpl = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    urls.push(url);
+    if (url.includes("/contents/_control/RUN_STATE.md")) {
+      const content = Buffer.from(fs.readFileSync(path.join(dir, RUN_STATE_PATH), "utf8"), "utf8").toString("base64");
+      return Response.json({ encoding: "base64", content });
+    }
+    if (url.endsWith("/git/ref/heads/main")) return Response.json({ object: { sha: "base" } });
+    if (url.includes("/git/ref/heads/")) return new Response("missing", { status: 404 });
+    if (url.endsWith("/git/blobs")) {
+      const body = JSON.parse(String(init?.body)) as { content?: string };
+      blobs.push(body.content ?? "");
+      return Response.json({ sha: "blobsha" });
+    }
+    if (url.endsWith("/git/trees")) return Response.json({ sha: "treesha" });
+    if (url.endsWith("/git/commits")) return Response.json({ sha: "commitsha" });
+    if (url.endsWith("/git/refs")) return Response.json({ ref: "refs/heads/flux/run-state" });
+    if (url.endsWith("/pulls")) return Response.json({ html_url: "https://github.com/cruzjuanlm-dot/flux-knowledge-base/pull/1", draft: true });
+    throw new Error(`unexpected ${url}`);
+  }) as typeof fetch;
+  const remoteEnv = env({
+    KNOWLEDGE_REPO: "cruzjuanlm-dot/flux-knowledge-base",
+    FLUX_GITHUB_TOKEN: "token",
+    GITHUB_REPOSITORY: "cruzjuanlm-dot/Enteprise-Mind",
+  });
+  const repo = createRepoAdapter({ env: remoteEnv, root: dir, fetch: fetchImpl });
+  const locked = await repo.commitRunState({ expectedVersion: 1, body: "Writer saved this." });
+  assert.equal(locked.pullRequestUrl, "https://github.com/cruzjuanlm-dot/flux-knowledge-base/pull/1");
+  assert.equal(urls.some((url) => url.includes("/repos/cruzjuanlm-dot/Enteprise-Mind/")), false);
+  assert.equal(urls.some((url) => url.includes("/repos/cruzjuanlm-dot/flux-knowledge-base/git/")), true);
+  assert.match(blobs.join("\n"), /version: 2/);
+  await assert.rejects(
+    () => repo.commitRunState({ expectedVersion: 1, body: "Stale writer." }),
+    (error: unknown) => error instanceof Error && error.name === "StaleRunStateError",
+  );
 });
 
 test("one config module wires the three adapters", () => {

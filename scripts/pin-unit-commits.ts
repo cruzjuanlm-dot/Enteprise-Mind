@@ -4,6 +4,7 @@ import { unitPins } from "../src/lib/unit-pin";
 import { collectUnits } from "../src/lib/unit-index";
 import { FLUX_DB_SCHEMA } from "../src/lib/env";
 
+// Governed unit files live in flux-knowledge-base. This script only sees unit paths that change in this app checkout, which they no longer do.
 // The pin workflow runs `npx tsx`, which emits CommonJS for this package.
 // Top-level await is rejected in that output format, so the writes stay inside this function.
 async function pinChangedUnits(): Promise<void> {

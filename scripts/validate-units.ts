@@ -12,7 +12,7 @@ try {
   throw error;
 }
 if (issues.length === 0) {
-  console.log("Units, compositions, and seed entities are valid.");
+  console.log("Schemas and seed entities are valid. Governed units are checked when a projects directory is present.");
   process.exit(0);
 }
 

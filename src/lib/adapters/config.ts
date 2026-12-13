@@ -10,7 +10,7 @@ export type AdapterSet = {
 };
 
 // One place that chooses the model, the knowledge repo, and the database.
-// KNOWLEDGE_REPO unset means the local working tree at `root` (this process when omitted).
+// KNOWLEDGE_REPO unset reads the local root. Production refuses that and requires owner/name.
 export function createAdapters(options?: {
   env?: NodeJS.ProcessEnv;
   root?: string;

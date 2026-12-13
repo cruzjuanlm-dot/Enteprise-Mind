@@ -70,6 +70,7 @@ export function renderDeskUnit(unit: DeskUnit): string {
 
 export async function publishApprovedDeskUnit(input: {
   root: string;
+  appRoot?: string;
   unit: DeskUnit;
   deps: DeskPublishDeps;
 }): Promise<DurableResult & { unit: DeskUnit }> {
@@ -100,6 +101,7 @@ export async function publishApprovedDeskUnit(input: {
     fetch: input.deps.fetch,
   }).repo.commitKnowledgeFiles({
     root: input.root,
+    appRoot: input.appRoot ?? input.root,
     env: input.deps.env,
     fetch: input.deps.fetch,
     writes: input.deps.writes,
@@ -115,6 +117,7 @@ export async function publishApprovedDeskUnit(input: {
 
 export async function publishPromotedDeskUnit(input: {
   root: string;
+  appRoot?: string;
   id: string;
   domain: UnitDomain;
   session: DeskUnit | null;
@@ -167,6 +170,7 @@ export async function publishPromotedDeskUnit(input: {
     fetch: input.deps.fetch,
   }).repo.commitKnowledgeFiles({
     root: input.root,
+    appRoot: input.appRoot ?? input.root,
     env: input.deps.env,
     fetch: input.deps.fetch,
     writes: input.deps.writes,
