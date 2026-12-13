@@ -6,11 +6,11 @@ version: 1
 status: accepted
 owner: person-role.catalog-editor
 units:
-  - kilnwatch-seed-ARC-001
-  - kilnwatch-seed-DS-001
-  - kilnwatch-handoff-BR-001
-  - kilnwatch-seed-DEC-001
-  - kilnwatch-seed-WF-001
+  - kilnwatch-seed-ARC-01
+  - kilnwatch-seed-DS-01
+  - kilnwatch-handoff-BR-01
+  - kilnwatch-seed-DEC-01
+  - kilnwatch-seed-WF-01
 entities:
   - system.kiln-ledger
   - system.studio-portal

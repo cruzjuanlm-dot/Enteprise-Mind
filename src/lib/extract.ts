@@ -1,8 +1,10 @@
 import type { DraftUnit, FieldPresence, UnitType } from "./domain";
+import { UNIT_TYPES } from "./domain";
 import { describeKnowledgeUnitInstructions } from "./knowledge/instructions";
+import { llmEnabled, modelMode } from "./llm";
 
 const HEADER =
-  /^(?:([^:\n]{1,80}):\s+)?(decision|design decision|task|pending task|action|architecture|risk|open question|question|term|glossary)\s*:\s*(.+)$/i;
+  /^(?:([^:\n]{1,80}):\s+)?(design decision|pending task|open question|business rule|data source|decision|task|action|requirement|architecture|rule|workflow|procedure|risk|question|term|glossary)\s*:\s*(.+)$/i;
 const FIELD =
   /^(owner|dependencies|dependency|systems touched|systems|acceptance criteria|acceptance|due date|due|approval required|approval|details|body|context)\s*:\s*(.*)$/i;
 const UNKNOWN = /^(unknown|unspecified|tbd|n\/a|not specified|not stated)$/i;
@@ -14,7 +16,7 @@ const MAX_UNITS = 50;
 
 const EXTRACTION_JSON_CONTRACT =
   'When this runtime asks for structured drafts instead of files, return JSON {"units":[...]}. ' +
-  "Each unit has unitType (architecture, design_decision, pending_task, risk, open_question, glossary_term), title, body, sourceExcerpt, " +
+  "Each unit has unitType (DEC, REQ, ARC, BR, WF, DS, or OQ), title, body, sourceExcerpt, " +
   "and owner, dependencies, systems, acceptanceCriteria, dueDate, approvalRequired. " +
   'Each of those six fields is {"presence":"known","value":...} or {"presence":"unknown"}. ' +
   "Never invent an owner, system, date, dependency, acceptance criterion, or approval. Missing means unknown. " +
@@ -98,23 +100,28 @@ export function sanitizeDraft(input: Partial<DraftUnit> | null | undefined): Dra
   };
 }
 
-export async function extractUnits(text: string): Promise<DraftUnit[]> {
-  const key = process.env.EXTRACTION_MODEL_API_KEY?.trim();
-  if (!key) return extractDeterministic(text);
-  const base = process.env.EXTRACTION_MODEL_BASE_URL?.trim();
-  if (!base) throw new Error("model_misconfigured");
-  const model = process.env.EXTRACTION_MODEL?.trim() || "gpt-4o-mini";
-  return extractWithModel(text, { key, base, model });
+export async function extractUnits(
+  text: string,
+  env: NodeJS.ProcessEnv = process.env,
+  fetchImpl: typeof fetch = fetch,
+): Promise<DraftUnit[]> {
+  if (!llmEnabled(env)) return extractDeterministic(text);
+  const key = env.EXTRACTION_MODEL_API_KEY?.trim() ?? "";
+  const mode = modelMode(env);
+  const base = (mode === "flux" ? env.FLUX_MODEL_BASE_URL : env.QWEDIA_MODEL_BASE_URL)?.trim() ?? "";
+  if (!key || !base) throw new Error("model_misconfigured");
+  const model = env.EXTRACTION_MODEL?.trim() || mode;
+  return extractWithModel(text, { key, base, model, fetchImpl });
 }
 
 async function extractWithModel(
   text: string,
-  config: { key: string; base: string; model: string },
+  config: { key: string; base: string; model: string; fetchImpl: typeof fetch },
 ): Promise<DraftUnit[]> {
   const endpoint = `${config.base.replace(/\/$/, "")}/chat/completions`;
   let response: Response;
   try {
-    response = await fetch(endpoint, {
+    response = await config.fetchImpl(endpoint, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${config.key}`,
@@ -263,12 +270,13 @@ function toDraft(block: Block): DraftUnit {
 }
 
 function kindToType(kind: string): UnitType {
-  if (kind === "decision" || kind === "design decision") return "design_decision";
-  if (kind === "task" || kind === "pending task" || kind === "action") return "pending_task";
-  if (kind === "architecture") return "architecture";
-  if (kind === "risk") return "risk";
-  if (kind === "open question" || kind === "question") return "open_question";
-  return "glossary_term";
+  if (kind === "decision" || kind === "design decision") return "DEC";
+  if (kind === "task" || kind === "pending task" || kind === "action" || kind === "requirement") return "REQ";
+  if (kind === "architecture") return "ARC";
+  if (kind === "business rule" || kind === "rule" || kind === "term" || kind === "glossary") return "BR";
+  if (kind === "workflow" || kind === "procedure") return "WF";
+  if (kind === "data source") return "DS";
+  return "OQ";
 }
 
 function canonicalField(label: string): string {
@@ -356,17 +364,7 @@ function presenceBoolean(
 }
 
 function asUnitType(value: unknown): UnitType | null {
-  if (
-    value === "architecture" ||
-    value === "design_decision" ||
-    value === "pending_task" ||
-    value === "risk" ||
-    value === "open_question" ||
-    value === "glossary_term"
-  ) {
-    return value;
-  }
-  return null;
+  return typeof value === "string" && (UNIT_TYPES as readonly string[]).includes(value) ? (value as UnitType) : null;
 }
 
 function cleanText(value: unknown, max: number): string {

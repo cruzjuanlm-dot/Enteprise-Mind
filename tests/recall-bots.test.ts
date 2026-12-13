@@ -84,8 +84,8 @@ test("artifact rows keep a hash and pointers, not transcript text", () => {
     speakers: ["Catalog editor"],
     recallTranscriptId: "tr_hearth",
     recallRecordingId: "rec_hearth",
-    conversationUnitPath: "projects/kilnwatch/units/kilnwatch-mtgexample1-OQ-001.md",
-    decisionUnitPath: "projects/kilnwatch/units/kilnwatch-mtgexample1-DEC-001.md",
+    conversationUnitPath: "projects/kilnwatch/units/kilnwatch-mtgexample1-OQ-01.md",
+    decisionUnitPath: "projects/kilnwatch/units/kilnwatch-mtgexample1-DEC-01.md",
   };
   assert.deepEqual(Object.keys(artifactInsert(artifact)).sort(), [
     "bot_id",

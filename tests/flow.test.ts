@@ -40,8 +40,8 @@ test("ingest extracts proposals and review files only accepted units", async () 
   assert.equal(await repo.listUnits(member, "proposed").then((units) => units.length), 0);
   assert.equal(await repo.listUnits(outsider, "proposed").then((units) => units.length), 0);
 
-  const decision = proposed.find((unit) => unit.unitType === "design_decision");
-  const task = proposed.find((unit) => unit.unitType === "pending_task");
+  const decision = proposed.find((unit) => unit.unitType === "DEC");
+  const task = proposed.find((unit) => unit.unitType === "REQ");
   assert.ok(decision && task);
   await repo.reviewUnit(reviewer, decision.id, "accept");
   await repo.reviewUnit(reviewer, task.id, "reject");

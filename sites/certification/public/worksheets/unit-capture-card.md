@@ -18,7 +18,7 @@ One card, one unit. The card is the capture. The Markdown file is the record. Do
 
 ## Filled example (fictional)
 
-Taken from the accepted unit `kilnwatch-seed-DEC-001`.
+Taken from the Confirmed unit `kilnwatch-seed-DEC-01`.
 
 - Working title: Firing recordings stay out of the database
 - Type: DEC

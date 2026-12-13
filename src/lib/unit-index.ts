@@ -7,6 +7,7 @@ import {
   asStrings,
   DOMAINS,
   DOMAIN_ROUTE,
+  migrateUnitFrontmatter,
   parseFrontmatter,
   parseUnitId,
   projectSlug,
@@ -103,27 +104,28 @@ export function collectUnits(root: string, overlays?: ReadonlyMap<string, string
 
 function entryFromMarkdown(relative: string, markdown: string): UnitIndexEntry {
   const { data } = parseFrontmatter(markdown);
-  const id = String(data.id);
+  const migrated = migrateUnitFrontmatter(data);
+  const id = String(migrated.id);
   const parsed = parseUnitId(id);
   return {
     id,
-    title: String(data.title),
-    type: (parsed?.type ?? data.type) as TypeCode,
-    scope: data.scope as UnitScope,
-    project: String(data.project),
-    sourceId: String(data.source_id),
-    version: Number(data.version),
-    status: String(data.status),
-    owner: String(data.owner),
-    entities: asStrings(data.entities, "entities"),
-    supersedes: typeof data.supersedes === "string" ? data.supersedes : null,
+    title: String(migrated.title),
+    type: (parsed?.type ?? migrated.type) as TypeCode,
+    scope: migrated.scope as UnitScope,
+    project: String(migrated.project),
+    sourceId: String(migrated.source_id),
+    version: Number(migrated.version),
+    status: String(migrated.status),
+    owner: String(migrated.owner),
+    entities: asStrings(migrated.entities, "entities"),
+    supersedes: typeof migrated.supersedes === "string" ? migrated.supersedes : null,
     path: relative,
-    domain: asDomain(data.domain),
-    subType: asOptionalString(data.sub_type),
-    meeting: asOptionalString(data.meeting),
-    meetingDate: asOptionalString(data.meeting_date),
-    systemsTouched: asStringList(data.systems_touched),
-    acceptanceCriteria: asOptionalString(data.acceptance_criteria),
+    domain: asDomain(migrated.domain),
+    subType: asOptionalString(migrated.sub_type),
+    meeting: asOptionalString(migrated.meeting),
+    meetingDate: asOptionalString(migrated.meeting_date),
+    systemsTouched: asStringList(migrated.systems_touched),
+    acceptanceCriteria: asOptionalString(migrated.acceptance_criteria),
   };
 }
 

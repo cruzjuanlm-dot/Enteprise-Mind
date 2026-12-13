@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
+import { createAdapters } from "./adapters/config";
+import type { ModelAdapter } from "./adapters/types";
 import { canIngest, canManageJobs, canReadProject, canSeeJobs } from "./authz";
 import { AppError, type Actor, type FilingKind, type Job, type KnowledgeUnit } from "./domain";
 import { PAYLOAD_LIMIT } from "./env";
-import { extractUnits } from "./extract";
 import { detectFormat, normalizeTranscript } from "./normalize";
 import type { Repository } from "./repository";
+import { holdTranscript, takeTranscript } from "./volatile-transcript";
 
 export type IngestInput = {
   tenantSlug?: string;
@@ -50,12 +53,20 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
   const language = cleanOptional(input.language, 16);
   const capturedAt = parseCapturedAt(input.capturedAt);
 
+  const raw = typeof input.content === "string" ? input.content : JSON.stringify(input.content ?? "");
+  const contentHash = createHash("sha256").update(raw).digest("hex");
+
   if (sourceExternalId) {
     const existing = await repo.findTranscriptBySource(tenant.id, sourceSystem, sourceExternalId);
-    if (existing) return rerunOrReturn(repo, existing.id, input.rerun === true);
+    if (existing) {
+      if (input.rerun === true) {
+        const normalized = normalizeTranscript(input.format || detectFormat(input.content), input.content);
+        if (normalized.ok) holdTranscript(existing.id, normalized.text);
+      }
+      return rerunOrReturn(repo, existing.id, input.rerun === true);
+    }
   }
 
-  const raw = typeof input.content === "string" ? input.content : JSON.stringify(input.content ?? "");
   if (raw.length > PAYLOAD_LIMIT) {
     const job = await repo.insertJob({
       id: crypto.randomUUID(),
@@ -72,11 +83,8 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
   const normalized = normalizeTranscript(format, input.content);
   const filing = await resolveFiling(repo, actor, tenant.id, input);
   const transcriptId = crypto.randomUUID();
-  const path = `transcript-payloads/${tenant.id}/${transcriptId}.txt`;
-  const contentType = format === "json" ? "application/json" : "text/plain";
 
   if (!normalized.ok) {
-    await repo.savePayload(path, raw, contentType);
     await repo.insertTranscript({
       id: transcriptId,
       tenantId: tenant.id,
@@ -88,9 +96,7 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
       title,
       language,
       capturedAt,
-      normalizedText: "",
-      payloadStoragePath: path,
-      payloadContentType: contentType,
+      contentHash,
       status: "quarantined",
       quarantineReason: normalized.reason,
       createdBy: actor.userId,
@@ -113,7 +119,6 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
   }
 
   try {
-    await repo.savePayload(path, raw, contentType);
     await repo.insertTranscript({
       id: transcriptId,
       tenantId: tenant.id,
@@ -125,15 +130,14 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
       title,
       language,
       capturedAt,
-      normalizedText: normalized.text,
-      payloadStoragePath: path,
-      payloadContentType: contentType,
+      contentHash,
       status: "stored",
       quarantineReason: null,
       createdBy: actor.userId,
       speakers: normalized.speakers,
       relatedProjectIds: filing.relatedProjectIds,
     });
+    holdTranscript(transcriptId, normalized.text);
   } catch (error) {
     if (error instanceof AppError && error.code === "duplicate_source" && sourceExternalId) {
       const existing = await repo.findTranscriptBySource(tenant.id, sourceSystem, sourceExternalId);
@@ -158,7 +162,11 @@ export async function ingest(repo: Repository, actor: Actor, input: IngestInput)
   };
 }
 
-export async function runExtraction(repo: Repository, jobId: string): Promise<void> {
+export async function runExtraction(
+  repo: Repository,
+  jobId: string,
+  model: ModelAdapter = createAdapters().model,
+): Promise<void> {
   const existing = await repo.getJob(jobId);
   if (!existing) return;
   if (existing.transcriptId) {
@@ -171,7 +179,9 @@ export async function runExtraction(repo: Repository, jobId: string): Promise<vo
     if (!claimed.transcriptId) throw new Error("missing_transcript");
     const transcript = await repo.getTranscript(claimed.transcriptId);
     if (!transcript || transcript.status !== "stored") throw new Error("not_stored");
-    const drafts = await extractUnits(transcript.normalizedText);
+    const text = takeTranscript(transcript.id);
+    if (text === undefined) throw new Error("missing_transcript");
+    const drafts = await model.extractUnits(text);
     await repo.deleteProposedUnitsForJob(jobId);
     const remaining = [
       ...(await repo.listUnitsForTranscript(transcript.id)),

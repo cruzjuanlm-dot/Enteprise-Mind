@@ -93,7 +93,7 @@ test("transcript.done extracts two actions and one decision without keeping the 
   assert.match(conversation, /type: OQ/);
   assert.match(decision, /## Decision/);
   assert.match(decision, /type: DEC/);
-  assert.match(snapshot.artifacts[0]?.conversationUnitPath ?? "", /^projects\/kilnwatch\/units\/kilnwatch-mtg[0-9a-f]{8}-OQ-001\.md$/);
+  assert.match(snapshot.artifacts[0]?.conversationUnitPath ?? "", /^projects\/kilnwatch\/units\/kilnwatch-mtg[0-9a-f]{8}-OQ-01\.md$/);
   assert.match(triage, /unlabeled discarded/);
   assert.deepEqual(validateRepository(catalog), []);
 

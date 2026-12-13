@@ -1,12 +1,14 @@
 ---
-id: kilnwatch-seed-ARC-001
+schema_version: 2
+id: kilnwatch-seed-ARC-01
 title: Kiln Ledger and Studio Portal stay separate
 type: ARC
+form: explanation
 scope: project
 project: project.kilnwatch
 source_id: source.seed
 version: 1
-status: accepted
+status: Confirmed
 owner: person-role.catalog-editor
 entities:
   - system.kiln-ledger

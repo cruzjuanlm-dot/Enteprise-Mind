@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { stringify } from "yaml";
-import type { TypeCode, UnitDomain, UnitScope } from "./frontmatter";
+import { defaultForm, type TypeCode, type UnitDomain, type UnitForm, type UnitScope, type UnitStatus } from "./frontmatter";
 import { parseFrontmatter } from "./frontmatter";
 import { currentLedgerName, ledgerTextWithSource } from "./knowledge-checks";
 import { githubToken } from "./recall/config";
@@ -94,35 +94,52 @@ export function renderKnowledgeUnit(input: {
   owner: string;
   entities: string[];
   body: string;
-  status?: "draft" | "accepted" | "superseded";
+  status?: UnitStatus;
   version?: number;
   domain?: UnitDomain | null;
+  form?: UnitForm | null;
   acceptanceCriteria?: string | null;
   supersedes?: string | null;
+  dependencies?: string[] | "unknown";
+  systemsTouched?: string[] | "unknown";
+  due?: string | null;
+  approval?: string | null;
 }): string {
   const frontmatter: Record<string, unknown> = {
+    schema_version: 2,
     id: input.id,
     title: input.title,
     type: input.type,
+    form: input.form ?? defaultForm(input.type),
     scope: input.scope,
     project: input.projectId,
     source_id: input.sourceId,
     version: input.version ?? 1,
-    status: input.status ?? "draft",
+    status: input.status ?? "Proposed",
     owner: input.owner,
     entities: input.entities,
     supersedes: input.supersedes ?? null,
   };
   if (input.scope === "company" && input.domain) frontmatter.domain = input.domain;
-  if (input.type === "REQ" && input.acceptanceCriteria) frontmatter.acceptance_criteria = input.acceptanceCriteria;
+  if (input.type === "DEC" || input.type === "REQ") {
+    frontmatter.dependencies = input.dependencies ?? "unknown";
+    frontmatter.systems_touched = input.systemsTouched ?? "unknown";
+    frontmatter.acceptance_criteria = input.acceptanceCriteria ?? "unknown";
+    frontmatter.due = input.due ?? "unknown";
+    frontmatter.approval = input.approval ?? "unknown";
+  } else if (input.acceptanceCriteria) {
+    frontmatter.acceptance_criteria = input.acceptanceCriteria;
+  }
   const front = stringify(frontmatter, { lineWidth: 0 }).trimEnd();
   return `---\n${front}\n---\n\n${input.body.trim()}\n`;
 }
 
 const FRONT_KEYS = [
+  "schema_version",
   "id",
   "title",
   "type",
+  "form",
   "scope",
   "project",
   "source_id",
@@ -137,6 +154,9 @@ const FRONT_KEYS = [
   "meeting_date",
   "systems_touched",
   "acceptance_criteria",
+  "dependencies",
+  "due",
+  "approval",
 ] as const;
 
 export function withCompanyScope(markdown: string, domain: UnitDomain): string {

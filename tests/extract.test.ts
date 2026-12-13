@@ -9,7 +9,7 @@ test("deterministic extractor keeps unknown fields unknown", () => {
   assert.equal(units.length, 3);
 
   const decision = units[0];
-  assert.equal(decision.unitType, "design_decision");
+  assert.equal(decision.unitType, "DEC");
   assert.equal(decision.title, "Name an owner before a firmware task leaves review");
   assert.equal(decision.ownerPresence, "known");
   assert.equal(decision.ownerName, "Field systems lead");
@@ -21,7 +21,7 @@ test("deterministic extractor keeps unknown fields unknown", () => {
   assert.equal(decision.approvalRequired, true);
 
   const task = units[1];
-  assert.equal(task.unitType, "pending_task");
+  assert.equal(task.unitType, "REQ");
   assert.equal(task.ownerPresence, "unknown");
   assert.equal(task.ownerName, null);
   assert.deepEqual(task.dependencies, ["Name an owner before a firmware task leaves review"]);
@@ -31,7 +31,7 @@ test("deterministic extractor keeps unknown fields unknown", () => {
   assert.equal(task.approvalPresence, "known");
 
   const term = units[2];
-  assert.equal(term.unitType, "glossary_term");
+  assert.equal(term.unitType, "BR");
   assert.equal(term.title, "Hold point");
   assert.equal(term.ownerPresence, "known");
   assert.equal(term.ownerName, "Field systems lead");

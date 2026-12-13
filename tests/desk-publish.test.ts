@@ -18,15 +18,15 @@ const root = path.resolve(import.meta.dirname, "..");
 const now = "2026-11-26T12:00:00.000Z";
 const MARKER = "unlabeled-chatter-must-not-be-stored-4419";
 const spoken = `${KILNWATCH_SAMPLE}\n${MARKER} was spoken and must not be stored.`;
-const quietEnv: NodeJS.ProcessEnv = { LLM_ENABLED: "false" };
+const quietEnv: NodeJS.ProcessEnv = { NODE_ENV: "test", LLM_ENABLED: "false" };
 
 test("approving a proposal writes one unit, the index, and the ledger", async () => {
   const catalog = copyCatalog();
   const { decision, requirement } = await approveSample(catalog, quietDeps());
   const decisionFile = fs.readFileSync(path.join(catalog, decision.path), "utf8");
   const requirementFile = fs.readFileSync(path.join(catalog, requirement.path), "utf8");
-  assert.match(decision.id, /^kilnwatch-c[a-f0-9]{8}-DEC-001$/);
-  assert.match(requirement.id, /^kilnwatch-c[a-f0-9]{8}-REQ-001$/);
+  assert.match(decision.id, /^kilnwatch-c[a-f0-9]{8}-DEC-01$/);
+  assert.match(requirement.id, /^kilnwatch-c[a-f0-9]{8}-REQ-01$/);
   assert.match(decisionFile, /scope: project/);
   assert.match(decisionFile, /source_id: source\.c[a-f0-9]{8}/);
   assert.match(decisionFile, /owner: person-role\.catalog-editor/);
@@ -67,13 +67,13 @@ test("promoting a unit sets company scope on the same file", async () => {
 
   const git = await publishPromotedDeskUnit({
     root: catalog,
-    id: "kilnwatch-seed-DEC-001",
+    id: "kilnwatch-seed-DEC-01",
     domain: "enable",
     session: null,
     deps,
   });
   assert.equal(git.saved, true);
-  assert.equal(git.path, "projects/kilnwatch/units/kilnwatch-seed-DEC-001.md");
+  assert.equal(git.path, "projects/kilnwatch/units/kilnwatch-seed-DEC-01.md");
   const seedFile = fs.readFileSync(path.join(catalog, git.path), "utf8");
   assert.match(seedFile, /scope: company/);
   assert.match(seedFile, /domain: enable/);
@@ -91,8 +91,8 @@ test("the same source and unit is not written twice", async () => {
   const first = fs.readdirSync(unitsDir).sort();
   const twin = {
     ...decision,
-    id: decision.id.replace(/001$/, "002"),
-    path: decision.path.replace(/001\.md$/, "002.md"),
+    id: decision.id.replace(/-01$/, "-02"),
+    path: decision.path.replace(/-01\.md$/, "-02.md"),
   };
   const replay = await publishApprovedDeskUnit({ root: catalog, unit: twin, deps });
   assert.equal(replay.unit.id, decision.id);

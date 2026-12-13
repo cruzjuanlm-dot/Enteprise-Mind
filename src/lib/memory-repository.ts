@@ -14,7 +14,6 @@ type State = {
   jobs: Job[];
   events: JobEvent[];
   units: KnowledgeUnit[];
-  payloads: Map<string, { body: string; contentType: string }>;
 };
 
 const globalStore = globalThis as typeof globalThis & {
@@ -75,10 +74,6 @@ export class MemoryRepository implements Repository {
         .filter((job) => job.transcriptId === transcriptId)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0] ?? null
     );
-  }
-
-  async savePayload(path: string, body: string, contentType: string): Promise<void> {
-    this.state.payloads.set(path, { body, contentType });
   }
 
   async insertTranscript(row: NewTranscript): Promise<Transcript> {
@@ -251,6 +246,14 @@ export class MemoryRepository implements Repository {
       .map((unit) => this.withTitle(actor, unit));
   }
 
+  persistedRecords(): { transcripts: Transcript[]; units: KnowledgeUnit[]; jobs: Job[] } {
+    return {
+      transcripts: this.state.transcripts.map((transcript) => ({ ...transcript, speakers: [...transcript.speakers] })),
+      units: this.state.units.map((unit) => ({ ...unit })),
+      jobs: this.state.jobs.map((job) => ({ ...job })),
+    };
+  }
+
   async reviewUnit(actor: Actor, unitId: string, action: "accept" | "reject"): Promise<KnowledgeUnit> {
     const unit = this.state.units.find((item) => item.id === unitId);
     if (!unit || !canReadUnit(actor, unit)) throw new AppError("not_found", 404);
@@ -367,8 +370,15 @@ function seedState(): State {
     jobs: [],
     events: [],
     units: [],
-    payloads: new Map(),
   };
+}
+
+export function persistedRecords(repo: MemoryRepository): {
+  transcripts: Transcript[];
+  units: KnowledgeUnit[];
+  jobs: Job[];
+} {
+  return repo.persistedRecords();
 }
 
 export function getMemoryRepository(): MemoryRepository {

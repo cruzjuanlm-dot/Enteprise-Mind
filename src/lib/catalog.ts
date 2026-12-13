@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createAdapters } from "./adapters/config";
 import { asStrings, parseFrontmatter } from "./frontmatter";
 import { loadSeedEntities } from "./ontology";
 import { readUnitIndex, type UnitIndexEntry } from "./unit-index";
@@ -19,16 +20,11 @@ export function listUnits(): UnitIndexEntry[] {
   return readUnitIndex(process.cwd());
 }
 
-export function readUnit(entry: UnitIndexEntry): { entry: UnitIndexEntry; body: string } {
-  const projectsRoot = path.resolve(process.cwd(), "projects");
-  const full = path.resolve(process.cwd(), entry.path);
+export async function readUnit(entry: UnitIndexEntry): Promise<{ entry: UnitIndexEntry; body: string }> {
   if (entry.path.includes("..") || !entry.path.startsWith("projects/") || !entry.path.endsWith(".md")) {
     throw new Error("Unit path escapes the projects directory.");
   }
-  if (full !== projectsRoot && !full.startsWith(`${projectsRoot}${path.sep}`)) {
-    throw new Error("Unit path escapes the projects directory.");
-  }
-  const markdown = fs.readFileSync(full, "utf8");
+  const markdown = await createAdapters().repo.readText(entry.path);
   return { entry, body: parseFrontmatter(markdown).body.trim() };
 }
 

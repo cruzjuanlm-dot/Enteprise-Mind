@@ -241,11 +241,13 @@ create table flux.unit_refs (
   constraint unit_refs_scope_check check (scope in ('project', 'company')),
   constraint unit_refs_source_id_check check (source_id ~ '^source\.[a-z0-9]+(?:-[a-z0-9]+)*$'),
   constraint unit_refs_id_type_check check (
-    id ~ '^[a-z0-9]+(?:-[a-z0-9]+)*-(DEC|REQ|ARC|DS|BR|WF|OQ)-[0-9]{3}$'
-    and id ~ ('-' || unit_type || '-[0-9]{3}$')
+    id ~ '^[a-z0-9]+(?:-[a-z0-9]+)*-(DEC|REQ|ARC|DS|BR|WF|OQ)-[0-9]{2}$'
+    and id ~ ('-' || unit_type || '-[0-9]{2}$')
   ),
   constraint unit_refs_version_check check (version >= 1),
-  constraint unit_refs_status_check check (status in ('draft', 'accepted', 'superseded')),
+  constraint unit_refs_status_check check (
+    status in ('Confirmed', 'Proposed', 'Rejected', 'Superseded', 'Unresolved')
+  ),
   constraint unit_refs_commit_sha_check check (
     commit_sha is null or commit_sha ~ '^[0-9a-f]{7,64}$'
   )

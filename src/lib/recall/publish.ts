@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createAdapters } from "../adapters/config";
 import {
-  commitKnowledgeFiles,
   readStaged,
   renderKnowledgeUnit,
   stageLedger,
@@ -131,7 +131,7 @@ export async function publishMeetingUnits(input: {
       owner: OWNER,
       entities: conversationEntities,
       body: conversationBody(input.meetingTitle, actions, decisions, input.segmentCount),
-      status: "draft",
+      status: "Proposed",
     }),
   );
   for (const decision of decisionUnits) {
@@ -148,7 +148,7 @@ export async function publishMeetingUnits(input: {
         owner: OWNER,
         entities: entityIds,
         body: decisionBody([decision.note]),
-        status: "draft",
+        status: "Proposed",
       }),
     );
   }
@@ -185,7 +185,7 @@ export async function publishMeetingUnits(input: {
   ]);
   stageUnitIndex(input.root, files);
 
-  const committed = await commitKnowledgeFiles({
+  const committed = await createAdapters({ env: input.env, root: input.root, fetch: input.fetch }).repo.commitKnowledgeFiles({
     root: input.root,
     env: input.env,
     fetch: input.fetch,
@@ -303,7 +303,7 @@ function rememberUnits(
       sourceId: unit.sourceId,
       title: unit.title,
       version: 1,
-      status: "draft",
+      status: "Proposed",
       owner: OWNER,
       unitPath: unit.unitPath,
       entityIds: unit.entityIds,

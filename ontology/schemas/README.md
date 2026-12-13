@@ -1,3 +1,3 @@
 # Schemas
 
-`unit.schema.json` is the frontmatter for one knowledge unit. Company scope requires `domain`. A requirement requires `acceptance_criteria`. `comp.schema.json` is a composition stored as `COMP.md`. Entity declarations stay in `../entities/`.
+`unit.schema.json` is schema version 2 for one knowledge unit. Readers migrate version 1 before validation. Company scope requires `domain`. A decision or a requirement requires the readiness fields. `DS` means Data Source. `comp.schema.json` is a composition stored as `COMP.md`. Entity declarations stay in `../entities/`.

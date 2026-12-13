@@ -38,14 +38,16 @@ A company note without a route.
   fs.writeFileSync(
     file,
     `---
-id: kilnwatch-seed-REQ-099
+schema_version: 2
+id: kilnwatch-seed-REQ-99
 title: A requirement
 type: REQ
+form: reference
 scope: project
 project: project.kilnwatch
 source_id: source.seed
 version: 1
-status: accepted
+status: Proposed
 owner: person-role.catalog-editor
 entities: []
 supersedes: null
@@ -67,14 +69,14 @@ test("speaker turns and caption files count as a transcript", () => {
 
 test("commit pins follow changed unit paths", () => {
   const units = [
-    { id: "kilnwatch-seed-DEC-001", path: "projects/kilnwatch/units/kilnwatch-seed-DEC-001.md" },
-    { id: "kilnwatch-seed-WF-001", path: "projects/kilnwatch/units/kilnwatch-seed-WF-001.md" },
+    { id: "kilnwatch-seed-DEC-01", path: "projects/kilnwatch/units/kilnwatch-seed-DEC-01.md" },
+    { id: "kilnwatch-seed-WF-01", path: "projects/kilnwatch/units/kilnwatch-seed-WF-01.md" },
   ] as UnitIndexEntry[];
-  const pins = unitPins(units, ["projects/kilnwatch/units/kilnwatch-seed-DEC-001.md", "README.md"], "abc1234");
+  const pins = unitPins(units, ["projects/kilnwatch/units/kilnwatch-seed-DEC-01.md", "README.md"], "abc1234");
   assert.deepEqual(pins, [
     {
-      id: "kilnwatch-seed-DEC-001",
-      unit_path: "projects/kilnwatch/units/kilnwatch-seed-DEC-001.md",
+      id: "kilnwatch-seed-DEC-01",
+      unit_path: "projects/kilnwatch/units/kilnwatch-seed-DEC-01.md",
       commit_sha: "abc1234",
     },
   ]);

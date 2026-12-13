@@ -1,11 +1,12 @@
 import { subscriptionSnapshot } from "../admin/view";
 import { isConfiguredSecret, isPublicSupabaseConfigured } from "../env";
+import { llmEnabled as readLlmEnabled } from "../llm";
 
 export type DeskSettings = {
   dataMode: "memory" | "supabase";
   supabaseConfigured: boolean;
   extraction: "Rules reader";
-  llmEnabled: false;
+  llmEnabled: boolean;
   recallConfigured: boolean;
   subscriptionActive: boolean;
   adminSecretConfigured: boolean;
@@ -20,7 +21,7 @@ export function deskSettings(env: NodeJS.ProcessEnv = process.env): DeskSettings
     dataMode: mode,
     supabaseConfigured,
     extraction: "Rules reader",
-    llmEnabled: false,
+    llmEnabled: readLlmEnabled(env),
     recallConfigured: isConfiguredSecret(env.RECALL_API_KEY) && isConfiguredSecret(env.RECALL_REGION),
     subscriptionActive: subscriptionSnapshot(env).active,
     adminSecretConfigured: isConfiguredSecret(env.FLUX_ADMIN_SECRET),

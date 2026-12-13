@@ -410,7 +410,7 @@ export function supabaseRecallStore(writer: SupabaseWriter = serviceWriter()): R
         source_id: ref.sourceId,
         title: ref.title,
         version: 1,
-        status: "draft",
+        status: "Proposed",
         owner: ref.owner,
         unit_path: ref.unitPath,
         commit_sha: null,

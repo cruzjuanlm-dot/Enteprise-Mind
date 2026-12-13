@@ -21,7 +21,7 @@ export default async function UnitPage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const entry = listUnits().find((item) => item.id === id);
   if (!entry) notFound();
-  const unit = readUnit(entry);
+  const unit = await readUnit(entry);
   const names = entityNames();
   return (
     <main className="grid gap-6">

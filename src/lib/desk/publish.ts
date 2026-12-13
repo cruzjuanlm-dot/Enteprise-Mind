@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createAdapters } from "../adapters/config";
 import {
-  commitKnowledgeFiles,
   renderKnowledgeUnit,
   stageCompanyScope,
   stageLedger,
@@ -59,7 +59,7 @@ export function renderDeskUnit(unit: DeskUnit): string {
     owner: unit.owner,
     entities: unit.entities,
     body: unit.body,
-    status: "accepted",
+    status: "Confirmed",
     version: unit.version,
     domain: unit.scope === "company" ? unit.domain : null,
     acceptanceCriteria: unit.type === "REQ" ? unit.acceptanceCriteria : null,
@@ -93,7 +93,11 @@ export async function publishApprovedDeskUnit(input: {
   stageUnitRef(input.root, files, seedFromUnit(unit));
   if (unit.scope === "company" && unit.domain) stageCompanyScope(input.root, files, unit.id, unit.domain);
   stageUnitIndex(input.root, files);
-  const committed = await commitKnowledgeFiles({
+  const committed = await createAdapters({
+    env: input.deps.env,
+    root: input.root,
+    fetch: input.deps.fetch,
+  }).repo.commitKnowledgeFiles({
     root: input.root,
     env: input.deps.env,
     fetch: input.deps.fetch,
@@ -156,7 +160,11 @@ export async function publishPromotedDeskUnit(input: {
   }
   stageCompanyScope(input.root, files, input.id, input.domain);
   stageUnitIndex(input.root, files);
-  const committed = await commitKnowledgeFiles({
+  const committed = await createAdapters({
+    env: input.deps.env,
+    root: input.root,
+    fetch: input.deps.fetch,
+  }).repo.commitKnowledgeFiles({
     root: input.root,
     env: input.deps.env,
     fetch: input.deps.fetch,

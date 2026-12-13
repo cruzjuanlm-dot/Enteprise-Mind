@@ -82,8 +82,8 @@ export function extractMeetingNotes(text: string): {
   const unresolved: UnresolvedClaim[] = [];
   for (const draft of drafts) {
     const note = { title: draft.title, ownerName: draft.ownerName };
-    if (draft.unitType === "pending_task") actions.push(note);
-    else if (draft.unitType === "design_decision") decisions.push(note);
+    if (draft.unitType === "REQ") actions.push(note);
+    else if (draft.unitType === "DEC") decisions.push(note);
     else unresolved.push({ kind: draft.unitType, title: draft.title });
   }
   return { actions, decisions, unresolved };

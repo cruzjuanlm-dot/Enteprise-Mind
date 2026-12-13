@@ -1,8 +1,6 @@
 import { createHash } from "node:crypto";
-import type { UnitType } from "../domain";
 import { deniedTerms } from "../denylist";
 import { extractDeterministic } from "../extract";
-import type { TypeCode } from "../frontmatter";
 import { DESK_PROJECT_ID, type CompilationRecord, type DeskProposal, type DeskSnapshot } from "./types";
 
 const ROLE_HINTS: { id: string; pattern: RegExp }[] = [
@@ -19,24 +17,6 @@ const ENTITY_HINTS: { id: string; pattern: RegExp }[] = [
   { id: "workflow.calibration-check", pattern: /calibration check|bench checklist/i },
   { id: "decision.no-recordings", pattern: /no firing recording|recordings out|without a recording/i },
 ];
-
-// One map from the pilot labels to the seven catalog codes.
-// Where risk, pending_task, and glossary_term land is still open, so this function is the only place that chooses.
-export function catalogTypeFor(unitType: UnitType): TypeCode {
-  switch (unitType) {
-    case "design_decision":
-      return "DEC";
-    case "architecture":
-      return "ARC";
-    case "pending_task":
-      return "REQ";
-    case "glossary_term":
-      return "BR";
-    case "risk":
-    case "open_question":
-      return "OQ";
-  }
-}
 
 export function sourceIdFor(text: string): string {
   const hash = createHash("sha256").update(text).digest("hex").slice(0, 8);
@@ -111,7 +91,7 @@ export function addCompilation(state: DeskSnapshot, text: string, now: string): 
   const proposals: DeskProposal[] = drafts.map((draft, index) => ({
     id: `proposal.${short}-${String(index + 1).padStart(2, "0")}`,
     title: draft.title,
-    type: catalogTypeFor(draft.unitType),
+    type: draft.unitType,
     body: draft.body,
     excerpt: draft.sourceExcerpt,
     scope: "project",

@@ -38,7 +38,7 @@ export function UnitPanel({
   preview?: boolean;
   actions?: ReactNode;
 }) {
-  const executable = unit.unitType === "design_decision" || unit.unitType === "pending_task";
+  const executable = unit.unitType === "DEC" || unit.unitType === "REQ";
   const ready = executionFieldsReady(unit);
   const state = unit.reviewState ?? "proposed";
   const titleId = unit.id ? `review-unit-${unit.id}` : "review-unit-preview";
