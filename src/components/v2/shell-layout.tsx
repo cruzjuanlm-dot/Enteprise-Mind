@@ -4,6 +4,7 @@ import { deskSnapshot } from "@/lib/desk/store";
 import { captureQueue } from "@/lib/hearthline-fixtures";
 import { roleLabel } from "@/lib/present";
 import { getContext } from "@/lib/session";
+import { selectTasksNavCount } from "@/lib/v2/select-work";
 import { selectWaitingOnYou } from "@/lib/v2/waiting-on-you";
 import { displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
 import { AppShell } from "./app-shell";
@@ -44,7 +45,7 @@ export async function V2ShellLayout({
       workspaceName={workspaceName}
       workspaceMode={workspaceMode}
       scopeNote={scopeNote}
-      counts={{ tasks: 0, triage: triageCount }}
+      counts={{ tasks: selectTasksNavCount(), triage: triageCount }}
       waitingCount={waiting.total}
       waitingItems={waiting.items}
       initials={initialsFor(displayName)}
