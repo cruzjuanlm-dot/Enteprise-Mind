@@ -10,7 +10,7 @@ import { meetDeployAccess } from "@/lib/recall/deploy-meet";
 import { CLIENT_WORKSPACES } from "@/lib/recall/google-meet";
 import { getContext } from "@/lib/session";
 import { shortSourceHash } from "@/lib/v2/evidence-quote";
-import { changeRequestLabel, resolveWorkspaceMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
+import { changeRequestLabel, displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
 import { CaptureJobsPanel, kindFromSourceSystem, type LiveCaptureJob } from "./_components/capture-jobs-panel";
 import { MeetingCapture } from "./_components/meeting-capture";
 import { TranscriptCapture } from "./_components/transcript-capture";
@@ -26,7 +26,7 @@ export default async function CapturePage({
 }) {
   const params = await searchParams;
   const jar = await cookies();
-  const workspaceMode = resolveWorkspaceMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
+  const workspaceMode = displayMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
   const crLabel = changeRequestLabel(workspaceMode);
 
   try {

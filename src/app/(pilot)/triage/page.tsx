@@ -8,7 +8,7 @@ import { captureQueue } from "@/lib/hearthline-fixtures";
 import { getContext } from "@/lib/session";
 import { evidenceQuoteFromTranscript } from "@/lib/v2/evidence-quote";
 import { sampleTriageCandidates } from "@/lib/v2/triage-fixtures";
-import { changeRequestLabel, resolveWorkspaceMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
+import { changeRequestLabel, displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
 import { CandidatesPanel } from "./_components/candidates-panel";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +22,7 @@ export default async function TriagePage({
 }) {
   const params = await searchParams;
   const jar = await cookies();
-  const workspaceMode = resolveWorkspaceMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
+  const workspaceMode = displayMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
   const crLabel = changeRequestLabel(workspaceMode);
   const active = params.tab === "resolved" ? "resolved" : "candidates";
 
