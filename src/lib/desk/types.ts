@@ -14,7 +14,9 @@ export type DeskProposal = {
   ownerName: string | null;
   systems: string[];
   acceptance: string | null;
-  domain: UnitDomain | null;
+  domain: UnitDomain;
+  meeting: string;
+  meetingDate: string;
   status: "proposed" | "rejected";
   createdAt: string;
 };
@@ -35,7 +37,9 @@ export type DeskUnit = {
   path: string;
   excerpt: string;
   origin: "session";
-  domain: UnitDomain | null;
+  domain: UnitDomain;
+  meeting: string;
+  meetingDate: string;
   acceptanceCriteria: string | null;
   systemsTouched: string[];
   createdAt: string;

@@ -148,7 +148,7 @@ function fromGit(root: string, entry: UnitIndexEntry, promotion: UnitDomain | un
     scope: promotion ? "company" : entry.scope,
     project: entry.project,
     sourceId: entry.sourceId,
-    version: entry.version,
+    version: 1,
     status: entry.status,
     owner: entry.owner,
     entities: entry.entities,
@@ -158,7 +158,7 @@ function fromGit(root: string, entry: UnitIndexEntry, promotion: UnitDomain | un
     excerpt: null,
     body,
     domain: promotion ?? entry.domain,
-    acceptanceCriteria: entry.acceptanceCriteria,
+    acceptanceCriteria: entry.acceptanceCriteria === "unknown" ? "unknown" : entry.acceptanceCriteria.join("; ") || null,
     systemsTouched: entry.systemsTouched,
   };
 }

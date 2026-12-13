@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://enterprise-mind.local/ontology/schemas/core/unit.schema.json",
+  "title": "Knowledge unit",
+  "description": "Locked core contract: thirteen mandatory frontmatter fields, in order. DS is Data Source. Sequence numbers are two digits and contiguous per project, source_id, and type. Git history is the version log. Readers migrate schema v1 (status draft, accepted, or superseded, and a three-digit sequence) before validation: draft becomes Proposed, accepted becomes Confirmed, and superseded becomes Superseded. owner, systems_touched, and acceptance_criteria may be the string unknown only when status is Proposed or Unresolved. Approval is the pull-request gate from Proposed to Confirmed, not a field.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "type",
+    "status",
+    "domain",
+    "scope",
+    "title",
+    "owner",
+    "meeting",
+    "meeting_date",
+    "source_id",
+    "systems_touched",
+    "acceptance_criteria",
+    "supersedes"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": { "status": { "enum": ["Proposed", "Unresolved"] } },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": {
+          "owner": { "type": "string", "minLength": 1 },
+          "systems_touched": {
+            "anyOf": [
+              { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              { "const": "unknown" }
+            ]
+          },
+          "acceptance_criteria": {
+            "anyOf": [
+              { "type": "array", "items": { "type": "string", "minLength": 1 } },
+              { "const": "unknown" }
+            ]
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "owner": { "type": "string", "minLength": 1, "not": { "const": "unknown" } },
+          "systems_touched": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "acceptance_criteria": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*-(DEC|REQ|ARC|DS|BR|WF|OQ)-[0-9]{2}$"
+    },
+    "type": {
+      "enum": ["DEC", "REQ", "ARC", "DS", "BR", "WF", "OQ"]
+    },
+    "status": {
+      "enum": ["Confirmed", "Proposed", "Rejected", "Superseded", "Unresolved"]
+    },
+    "domain": {
+      "enum": ["market", "acquire", "deliver", "retain", "enable", "govern"]
+    },
+    "scope": {
+      "enum": ["project", "company"]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1
+    },
+    "meeting": {
+      "type": "string",
+      "minLength": 1
+    },
+    "meeting_date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "source_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}$|^[0-9a-f]{12}$"
+    },
+    "systems_touched": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        { "const": "unknown" }
+      ]
+    },
+    "acceptance_criteria": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        },
+        { "const": "unknown" }
+      ]
+    },
+    "supersedes": {
+      "anyOf": [
+        { "type": "null" },
+        {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*-(DEC|REQ|ARC|DS|BR|WF|OQ)-[0-9]{2}$"
+        }
+      ]
+    }
+  }
+}

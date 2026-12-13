@@ -57,12 +57,13 @@ export function renderDeskUnit(unit: DeskUnit): string {
     projectId: unit.projectId,
     sourceId: unit.sourceId,
     owner: unit.owner,
-    entities: unit.entities,
     body: unit.body,
     status: "Confirmed",
-    version: unit.version,
-    domain: unit.scope === "company" ? unit.domain : null,
-    acceptanceCriteria: unit.type === "REQ" ? unit.acceptanceCriteria : null,
+    domain: unit.domain,
+    meeting: unit.meeting,
+    meetingDate: unit.meetingDate,
+    systemsTouched: unit.systemsTouched,
+    acceptanceCriteria: unit.acceptanceCriteria ? [unit.acceptanceCriteria] : [],
     supersedes: unit.supersedes,
   });
 }

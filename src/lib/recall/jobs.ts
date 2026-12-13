@@ -111,13 +111,18 @@ async function ingestTranscript(event: RecallEvent, deps: RecallDeps): Promise<v
   if (deniedTerms(`${spoken}\n${speakers.join("\n")}`).length > 0) return;
 
   const notes = runMeetingExtraction(spoken, deps.env).notes;
-  const unresolved = [...notes.unresolved, ...unlabeledClaims(segments)];
+  const unresolved = [
+    ...notes.unresolved,
+    ...notes.designs.map((design) => ({ kind: "DES", title: design.title })),
+    ...unlabeledClaims(segments),
+  ];
   const { meeting, bot } = await ensureMeeting(event, deps);
   const published = await publishMeetingUnits({
     root: deps.root,
     env: deps.env,
     fetch: deps.fetch,
     meetingTitle: meeting.title,
+    meetingDate: meeting.startsAt,
     hash,
     segmentCount: segments.length,
     projectId: meeting.projectId,
@@ -189,7 +194,7 @@ async function ingestTranscript(event: RecallEvent, deps: RecallDeps): Promise<v
       });
     }
   }
-  const sourceId = `source.mtg${hash.slice(0, 8)}`;
+  const sourceId = hash.slice(0, 8);
   await deps.store.saveUnitRef({
     id: published.conversationId,
     unitType: unresolved.length > 0 ? "OQ" : "BR",

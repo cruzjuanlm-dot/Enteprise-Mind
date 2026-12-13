@@ -27,17 +27,20 @@ test("validator rejects a bad unit fixture", () => {
   fs.writeFileSync(
     bad,
     `---
-id: kilnwatch-seed-DEC-099
-title: Bad example
+id: kilnwatch-seed-DEC-99
 type: DEC
+status: Confirmed
+domain: enable
 scope: project
-project: project.kilnwatch
-source_id: source.seed
-version: 1
-status: accepted
+title: Bad example
 owner: person-role.catalog-editor
-entities:
+meeting: Kilnwatch release standup
+meeting_date: 2026-11-20
+source_id: e37eae4c
+systems_touched:
   - system.missing
+acceptance_criteria:
+  - A studio can see its own firing curve without a stored recording.
 supersedes: null
 ---
 
@@ -45,29 +48,33 @@ field notes stay allowed.
 Feld Entertainment is not part of this catalog.
 `,
   );
-  const schema = JSON.parse(fs.readFileSync(path.join(root, "ontology/schemas/unit.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(root, "ontology/schemas/core/unit.schema.json"), "utf8"));
   const issues = validateUnitFile(bad, {
     schema,
     entityIds: new Set(["person-role.catalog-editor"]),
   });
   assert.ok(issues.some((issue) => issue.message === "Denied term Feld."));
-  assert.ok(issues.some((issue) => issue.message === "Unknown entity id system.missing."));
+  assert.ok(issues.some((issue) => issue.message === "Unknown system system.missing."));
   assert.equal(issues.filter((issue) => issue.message.startsWith("Denied term")).length, 1);
 
   const invalid = path.join(dir, "invalid.md");
   fs.writeFileSync(
     invalid,
     `---
-id: kilnwatch-seed-DEC-099
-title: Bad example
+id: kilnwatch-seed-DEC-99
 type: DEC
-scope: project
-project: project.kilnwatch
-source_id: source.seed
-version: 1
 status: nope
+domain: enable
+scope: project
+title: Bad example
 owner: person-role.catalog-editor
-entities: []
+meeting: Kilnwatch release standup
+meeting_date: 2026-11-20
+source_id: e37eae4c
+systems_touched:
+  - system.studio-portal
+acceptance_criteria:
+  - A studio can see its own firing curve without a stored recording.
 supersedes: null
 ---
 

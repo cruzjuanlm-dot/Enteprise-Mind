@@ -1,5 +1,5 @@
 import { canReadProject, canReadTranscript, canReadUnit, canReviewUnit, canSeeJobs } from "./authz";
-import { AppError, type Actor, type Department, type Job, type KnowledgeUnit, type Membership, type Project, type Tenant, type Transcript, type UnitListItem } from "./domain";
+import { AppError, isDesSubType, type Actor, type Department, type Job, type KnowledgeUnit, type Membership, type Project, type Tenant, type Transcript, type UnitListItem } from "./domain";
 import { FIXTURES, LOCAL_ACCOUNTS } from "./fixtures";
 import type { JobEvent, NewJob, NewTranscript, NewUnit, Repository } from "./repository";
 
@@ -159,6 +159,7 @@ export class MemoryRepository implements Repository {
 
   async insertUnits(units: NewUnit[]): Promise<KnowledgeUnit[]> {
     const created = units.map((unit) => {
+      const subType = storedSubType(unit);
       const timestamp = now();
       const row: KnowledgeUnit = {
         id: crypto.randomUUID(),
@@ -167,6 +168,7 @@ export class MemoryRepository implements Repository {
         transcriptId: unit.transcriptId,
         extractionJobId: unit.extractionJobId,
         unitType: unit.unitType,
+        subType,
         title: unit.title,
         body: unit.body,
         reviewState: "proposed",
@@ -315,6 +317,17 @@ export class MemoryRepository implements Repository {
       createdAt: now(),
     });
   }
+}
+
+function storedSubType(unit: NewUnit): string | null {
+  if (unit.unitType === "DES") {
+    if (!isDesSubType(unit.subType)) {
+      throw new Error("DES units require a des-pack sub_type.");
+    }
+    return unit.subType;
+  }
+  if (unit.subType) throw new Error("sub_type is only stored on DES units.");
+  return null;
 }
 
 function now(): string {

@@ -53,6 +53,7 @@ export async function publishMeetingUnits(input: {
   env: NodeJS.ProcessEnv;
   fetch: typeof fetch;
   meetingTitle: string;
+  meetingDate?: string | null;
   hash: string;
   segmentCount: number;
   projectId: string;
@@ -98,8 +99,8 @@ export async function publishMeetingUnits(input: {
       });
     }
   }
-  const sourceShort = `mtg${suffix}`;
-  const sourceId = `source.${sourceShort}`;
+  const sourceShort = suffix;
+  const sourceId = suffix;
   const summaryType: TypeCode = input.unresolved.length > 0 ? "OQ" : "BR";
   const existingIds = listUnitIds(input.root, input.projectId);
   const conversationId = nextUnitId(existingIds, input.projectId, sourceShort, summaryType);
@@ -129,13 +130,16 @@ export async function publishMeetingUnits(input: {
       projectId: input.projectId,
       sourceId,
       owner: OWNER,
-      entities: conversationEntities,
       body: conversationBody(input.meetingTitle, actions, decisions, input.segmentCount),
       status: "Proposed",
+      domain: "enable",
+      meeting: input.meetingTitle,
+      meetingDate: meetingDateFrom(input.meetingDate),
+      systemsTouched: "unknown",
+      acceptanceCriteria: "unknown",
     }),
   );
   for (const decision of decisionUnits) {
-    const entityIds = unique([input.projectId, decision.note.id, OWNER]);
     files.set(
       decision.path,
       renderKnowledgeUnit({
@@ -146,9 +150,13 @@ export async function publishMeetingUnits(input: {
         projectId: input.projectId,
         sourceId,
         owner: OWNER,
-        entities: entityIds,
         body: decisionBody([decision.note]),
         status: "Proposed",
+        domain: "enable",
+        meeting: input.meetingTitle,
+        meetingDate: meetingDateFrom(input.meetingDate),
+        systemsTouched: "unknown",
+        acceptanceCriteria: "unknown",
       }),
     );
   }
@@ -342,6 +350,11 @@ function decisionBody(decisions: PublishedNote[]): string {
 
 function readEntities(root: string, files: Map<string, string>): CatalogEntity[] {
   return JSON.parse(readStaged(root, files, "ontology/seed/entities.json")) as CatalogEntity[];
+}
+
+function meetingDateFrom(value: string | null | undefined): string {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}/.test(value)) return value.slice(0, 10);
+  return "";
 }
 
 function slugify(value: string): string {

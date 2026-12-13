@@ -10,7 +10,7 @@ In scope: the Kiln Ledger bench, the Studio Portal sheet, the calibration check,
 
 Out of scope: audio, video, and transcript text. A meeting can leave a hash, a segment count, and speaker labels. The words are discarded after compiling.
 
-Company scope does not move a file. A unit that becomes company-wide sets `scope: company` and a `domain` in place.
+Every unit sets `domain` in place. Company scope does not move a file. A unit that becomes company-wide sets `scope: company` on the same file.
 
 ## Owners
 

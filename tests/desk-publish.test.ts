@@ -25,13 +25,13 @@ test("approving a proposal writes one unit, the index, and the ledger", async ()
   const { decision, requirement } = await approveSample(catalog, quietDeps());
   const decisionFile = fs.readFileSync(path.join(catalog, decision.path), "utf8");
   const requirementFile = fs.readFileSync(path.join(catalog, requirement.path), "utf8");
-  assert.match(decision.id, /^kilnwatch-c[a-f0-9]{8}-DEC-01$/);
-  assert.match(requirement.id, /^kilnwatch-c[a-f0-9]{8}-REQ-01$/);
+  assert.match(decision.id, /^kilnwatch-[a-f0-9]{8}-DEC-01$/);
+  assert.match(requirement.id, /^kilnwatch-[a-f0-9]{8}-REQ-01$/);
   assert.match(decisionFile, /scope: project/);
-  assert.match(decisionFile, /source_id: source\.c[a-f0-9]{8}/);
+  assert.match(decisionFile, /source_id: [a-f0-9]{8}/);
   assert.match(decisionFile, /owner: person-role\.catalog-editor/);
   assert.match(decisionFile, /system\.kiln-ledger/);
-  assert.doesNotMatch(decisionFile, /domain:/);
+  assert.match(decisionFile, /domain: enable/);
   assert.match(requirementFile, /acceptance_criteria:/);
   assert.equal(decisionFile.includes(MARKER), false);
   assert.equal(decisionFile.includes("Approval: required"), false);
@@ -191,7 +191,7 @@ test("a GitHub token opens one draft pull request and does not call another host
   assert.equal(fs.existsSync(path.join(catalog, published.unit.path)), true);
   const stored = blobs.join("\n");
   assert.match(stored, new RegExp(published.unit.id));
-  assert.match(stored, /source_id: source\.c/);
+  assert.match(stored, /source_id: [a-f0-9]{8}/);
   assert.equal(stored.includes(MARKER), false);
   assert.equal(stored.includes("Approval: required"), false);
   assert.ok(urls.every((url) => url.startsWith("https://api.github.com/")));

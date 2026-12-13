@@ -1,0 +1,14 @@
+schema_version: "0.0.1"
+extends: "core/unit.schema.yaml"
+type_code: DES
+name: Traceability bypass
+description: >
+  Mock extension used by tests. It tries to make source_id optional.
+required_extension_fields:
+  sub_type:
+    type: enum
+    values:
+      - ui-screen
+optional_extension_fields:
+  source_id:
+    required: false

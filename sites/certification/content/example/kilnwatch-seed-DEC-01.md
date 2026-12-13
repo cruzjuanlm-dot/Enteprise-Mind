@@ -1,26 +1,19 @@
 ---
-schema_version: 2
 id: kilnwatch-seed-DEC-01
-title: Firing recordings stay out of the database
 type: DEC
-form: explanation
-scope: project
-project: project.kilnwatch
-source_id: source.seed
-version: 1
 status: Confirmed
+domain: enable
+scope: project
+title: Firing recordings stay out of the database
 owner: person-role.catalog-editor
-entities:
-  - decision.no-recordings
-  - requirement.studio-sees-own-curve
-  - data-source.firing-curves
-supersedes: null
-dependencies: unknown
+meeting: Kilnwatch release standup
+meeting_date: 2026-11-20
+source_id: e37eae4c
 systems_touched:
   - system.studio-portal
-acceptance_criteria: A studio can see its own firing curve without a stored recording.
-due: unknown
-approval: unknown
+acceptance_criteria:
+  - A studio can see its own firing curve without a stored recording.
+supersedes: null
 ---
 
 ## Decision

@@ -1,0 +1,42 @@
+# Locked core contract. Thirteen mandatory fields, in this order.
+# The machine schema is unit.schema.json in this directory.
+# This file is not a second contract and does not loosen the JSON schema.
+schema_file: unit.schema.json
+required_fields:
+  - id
+  - type
+  - status
+  - domain
+  - scope
+  - title
+  - owner
+  - meeting
+  - meeting_date
+  - source_id
+  - systems_touched
+  - acceptance_criteria
+  - supersedes
+field_notes:
+  id: "{ProjectID}-{SourceIDShort}-{TypeCode}-{Seq}. Seq is two digits and contiguous per (project, source_id, type)."
+  type: "DEC REQ ARC BR WF DS OQ. DS is Data Source. Mounted packs may add codes such as DES."
+  status: "Confirmed Proposed Rejected Superseded Unresolved"
+  domain: "market acquire deliver retain enable govern"
+  scope: "project company"
+  title: "Non-empty, decision-first."
+  owner: "An ontology entity id, or unknown only when status is Proposed or Unresolved."
+  meeting: "Explicit meeting title from source metadata. Never fabricated."
+  meeting_date: "YYYY-MM-DD from source metadata. Never the processing date."
+  source_id: "Short sha256 hex of the source transcript, 8 or 12 characters."
+  systems_touched: "Array of ontology entity ids, or unknown only when status is Proposed or Unresolved."
+  acceptance_criteria: "Array of strings, or unknown only when status is Proposed or Unresolved."
+  supersedes: "Existing unit id or null. A dangling id fails validation."
+removed_from_core:
+  - form
+  - dependencies
+  - due
+  - approval
+unknown_only_when_proposed_or_unresolved:
+  - owner
+  - systems_touched
+  - acceptance_criteria
+approval_note: "Approval is the pull-request gate from Proposed to Confirmed, not a frontmatter field."

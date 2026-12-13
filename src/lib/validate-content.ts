@@ -3,7 +3,20 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
 import { deniedTerms } from "./denylist";
-import { asDomain, asOptionalString, asStringList, migrateUnitFrontmatter, migrateUnitId, parseFrontmatter, parseUnitId, projectSlug } from "./frontmatter";
+import {
+  asDomain,
+  asOptionalString,
+  asStringList,
+  coreFieldOrderError,
+  isUnknownToken,
+  migrateUnitFrontmatter,
+  migrateUnitId,
+  parseFrontmatter,
+  parseUnitId,
+  projectIdFromSlug,
+  statusAllowsUnknown,
+} from "./frontmatter";
+import { loadSchemaLayers, type LoadedLayers } from "./schema-layers";
 import {
   appendOnlyWorkingTree,
   ledgerMismatchMessages,
@@ -59,12 +72,12 @@ type Edge = { type: string; from: string; to: string };
 export function validateRepository(root: string): Issue[] {
   const issues: Issue[] = [];
   const ajv = new Ajv({ allErrors: true, strict: false });
-  const unitSchema = readJson(root, "ontology/schemas/unit.schema.json", issues);
+  const layers = loadSchemaLayers(root);
   const compSchema = readJson(root, "ontology/schemas/comp.schema.json", issues);
   const entities = readJson(root, "ontology/seed/entities.json", issues);
   const relationships = readJson(root, "ontology/seed/relationships.json", issues);
   const catalog = readYaml(root, "ontology/relationships.yaml", issues);
-  const validateUnit = compile(ajv, unitSchema);
+  const validateUnit = layers.validateCore;
   const validateComp = compile(ajv, compSchema);
   const schemas = loadEntitySchemas(root, ajv, issues);
 
@@ -164,7 +177,7 @@ export function validateRepository(root: string): Issue[] {
     if (frontmatterCount(markdown) !== 1) {
       issues.push({ file, message: "A file must contain one unit." });
     }
-    const data = readUnitData(root, file, validateUnit, issues);
+    const data = readUnitData(root, file, validateUnit, layers, issues);
     if (!data) continue;
     const id = typeof data.id === "string" ? data.id : "";
     const parsedId = id ? parseUnitId(id) : null;
@@ -176,65 +189,70 @@ export function validateRepository(root: string): Issue[] {
     if (parsedId && data.type !== parsedId.type) {
       issues.push({ file, message: `Type ${String(data.type)} must match the type code in the id.` });
     }
-    if (typeof data.project === "string" && parsedId) {
-      try {
-        const slug = projectSlug(data.project);
-        const expected = `projects/${slug}/units/${id}.md`;
-        const legacy = `projects/${slug}/units/${onDiskId}.md`;
-        if (file !== expected && !(onDiskId !== id && file === legacy && migrateUnitId(onDiskId) === id)) {
-          issues.push({ file, message: `Path must stay ${expected}.` });
-        }
-        if (slug !== parsedId.projectSlug) {
-          issues.push({ file, message: "Project slug in the id must match the project field." });
-        }
-      } catch (error) {
-        issues.push({ file, message: error instanceof Error ? error.message : "Invalid project id." });
+    if (parsedId) {
+      const expected = `projects/${parsedId.projectSlug}/units/${id}.md`;
+      const legacy = `projects/${parsedId.projectSlug}/units/${onDiskId}.md`;
+      if (file !== expected && !(onDiskId !== id && file === legacy && migrateUnitId(onDiskId) === id)) {
+        issues.push({ file, message: `Path must stay ${expected}.` });
       }
     }
     if (id) {
       if (unitIds.has(id)) issues.push({ file, message: `Duplicate unit id ${id}.` });
       unitIds.add(id);
     }
-    if (Array.isArray(data.entities)) {
-      for (const entityId of data.entities) {
-        if (typeof entityId !== "string" || !entityIds.has(entityId)) {
-          issues.push({ file, message: `Unknown entity id ${String(entityId)}.` });
+    const orderError = coreFieldOrderError(data);
+    if (orderError) issues.push({ file, message: orderError });
+    if (typeof data.owner === "string" && !isUnknownToken(data.owner)) {
+      if (!ontologyEntityId(data.owner)) {
+        issues.push({ file, message: `Owner ${data.owner} does not resolve against ontology/entities/.` });
+      } else if (!entityIds.has(data.owner)) {
+        issues.push({ file, message: `Unknown owner ${data.owner}.` });
+      }
+    } else if (isUnknownToken(data.owner) && !statusAllowsUnknown(data.status)) {
+      issues.push({ file, message: "owner may be unknown only when status is Proposed or Unresolved." });
+    }
+    if (isUnknownToken(data.systems_touched)) {
+      if (!statusAllowsUnknown(data.status)) {
+        issues.push({ file, message: "systems_touched may be unknown only when status is Proposed or Unresolved." });
+      }
+    } else if (Array.isArray(data.systems_touched)) {
+      for (const systemId of data.systems_touched) {
+        if (typeof systemId !== "string" || !ontologyEntityId(systemId)) {
+          issues.push({ file, message: `systems_touched ${String(systemId)} does not resolve against ontology/entities/.` });
+        } else if (!entityIds.has(systemId)) {
+          issues.push({ file, message: `Unknown system ${systemId}.` });
         }
       }
     }
-    if (typeof data.owner === "string" && !entityIds.has(data.owner)) {
-      issues.push({ file, message: `Unknown owner ${data.owner}.` });
+    if (isUnknownToken(data.acceptance_criteria) && !statusAllowsUnknown(data.status)) {
+      issues.push({ file, message: "acceptance_criteria may be unknown only when status is Proposed or Unresolved." });
     }
     if (containsTranscript(markdown)) {
       issues.push({ file, message: "Transcript text is not kept in the repository." });
     }
-    if (data.scope === "company" && !asDomain(data.domain)) {
-      issues.push({ file, message: "scope company requires domain." });
-    }
-    if (data.type === "REQ" && !asOptionalString(data.acceptance_criteria)) {
-      issues.push({ file, message: "REQ requires acceptance_criteria." });
-    }
     parsedUnits.push({ file, data });
-    if (parsedId && typeof data.title === "string" && typeof data.project === "string" && typeof data.source_id === "string") {
+    if (parsedId && typeof data.title === "string" && typeof data.source_id === "string") {
+      const systems = isUnknownToken(data.systems_touched) ? [] : asStringList(data.systems_touched);
       indexEntries.push({
         id,
         title: data.title,
         type: parsedId.type,
         scope: data.scope === "company" ? "company" : "project",
-        project: data.project,
+        project: projectIdFromSlug(parsedId.projectSlug),
         sourceId: data.source_id,
-        version: Number(data.version),
         status: String(data.status),
         owner: String(data.owner),
-        entities: Array.isArray(data.entities) ? data.entities.filter((item): item is string => typeof item === "string") : [],
+        entities: systems,
         supersedes: typeof data.supersedes === "string" ? data.supersedes : null,
         path: file,
         domain: asDomain(data.domain),
         subType: asOptionalString(data.sub_type),
         meeting: asOptionalString(data.meeting),
         meetingDate: asOptionalString(data.meeting_date),
-        systemsTouched: asStringList(data.systems_touched),
-        acceptanceCriteria: asOptionalString(data.acceptance_criteria),
+        systemsTouched: systems,
+        acceptanceCriteria: isUnknownToken(data.acceptance_criteria)
+          ? "unknown"
+          : asStringList(data.acceptance_criteria),
       });
     }
   }
@@ -244,7 +262,8 @@ export function validateRepository(root: string): Issue[] {
     const id = typeof unit.data.id === "string" ? unit.data.id : "";
     const parsed = id ? parseUnitId(id) : null;
     if (!parsed || parsed.seq.length !== 2) continue;
-    const key = `${parsed.projectSlug}-${parsed.sourceShort}-${parsed.type}`;
+    const sourceId = typeof unit.data.source_id === "string" ? unit.data.source_id : parsed.sourceShort;
+    const key = `${parsed.projectSlug}-${sourceId}-${parsed.type}`;
     const group = sequences.get(key) ?? [];
     group.push({ file: unit.file, seq: Number(parsed.seq) });
     sequences.set(key, group);
@@ -312,7 +331,8 @@ export function validateRepository(root: string): Issue[] {
     const id = typeof unit.data.id === "string" ? unit.data.id : "";
     const parsed = id ? parseUnitId(id) : null;
     if (!parsed) return [];
-    return [{ project: parsed.projectSlug, source: parsed.sourceShort, type: parsed.type, seq: Number(parsed.seq) }];
+    const source = typeof unit.data.source_id === "string" ? unit.data.source_id : parsed.sourceShort;
+    return [{ project: parsed.projectSlug, source, type: parsed.type, seq: Number(parsed.seq) }];
   });
   for (const message of sequenceGapMessages(sequenceItems)) {
     issues.push({ file: "projects", message });
@@ -350,23 +370,41 @@ export function validateUnitFile(
   if (!validate(data)) {
     for (const error of validate.errors ?? []) issues.push({ file, message: formatAjv(error) });
   }
-  if (Array.isArray(data.entities)) {
-    for (const entityId of data.entities) {
-      if (typeof entityId !== "string" || !options.entityIds.has(entityId)) {
-        issues.push({ file, message: `Unknown entity id ${String(entityId)}.` });
+  const orderError = coreFieldOrderError(data);
+  if (orderError) issues.push({ file, message: orderError });
+  if (typeof data.owner === "string" && !isUnknownToken(data.owner)) {
+    if (!ontologyEntityId(data.owner)) {
+      issues.push({ file, message: `Owner ${data.owner} does not resolve against ontology/entities/.` });
+    } else if (!options.entityIds.has(data.owner)) {
+      issues.push({ file, message: `Unknown owner ${data.owner}.` });
+    }
+  } else if (isUnknownToken(data.owner) && !statusAllowsUnknown(data.status)) {
+    issues.push({ file, message: "owner may be unknown only when status is Proposed or Unresolved." });
+  }
+  if (isUnknownToken(data.systems_touched)) {
+    if (!statusAllowsUnknown(data.status)) {
+      issues.push({ file, message: "systems_touched may be unknown only when status is Proposed or Unresolved." });
+    }
+  } else if (Array.isArray(data.systems_touched)) {
+    for (const systemId of data.systems_touched) {
+      if (typeof systemId !== "string" || !ontologyEntityId(systemId)) {
+        issues.push({ file, message: `systems_touched ${String(systemId)} does not resolve against ontology/entities/.` });
+      } else if (!options.entityIds.has(systemId)) {
+        issues.push({ file, message: `Unknown system ${systemId}.` });
       }
     }
+  }
+  if (isUnknownToken(data.acceptance_criteria) && !statusAllowsUnknown(data.status)) {
+    issues.push({ file, message: "acceptance_criteria may be unknown only when status is Proposed or Unresolved." });
   }
   if (containsTranscript(markdown)) {
     issues.push({ file, message: "Transcript text is not kept in the repository." });
   }
-  if (data.scope === "company" && !asDomain(data.domain)) {
-    issues.push({ file, message: "scope company requires domain." });
-  }
-  if (data.type === "REQ" && !asOptionalString(data.acceptance_criteria)) {
-    issues.push({ file, message: "REQ requires acceptance_criteria." });
-  }
   return issues;
+}
+
+function ontologyEntityId(id: string): boolean {
+  return Object.values(ID_PREFIX).some((prefix) => new RegExp(`^${prefix}\\.[a-z0-9]+(?:-[a-z0-9]+)*$`).test(id));
 }
 
 function assertSeedSql(
@@ -525,11 +563,14 @@ function readUnitData(
   root: string,
   file: string,
   validateUnit: ValidateFunction | null,
+  layers: LoadedLayers,
   issues: Issue[],
 ): Record<string, unknown> | null {
   try {
     const data = migrateUnitFrontmatter(parseFrontmatter(fs.readFileSync(path.join(root, file), "utf8")).data);
-    if (validateUnit && !validateUnit(data)) {
+    if (data.type === "DES" && !layers.mountedTypes.has("DES")) {
+      issues.push({ file, message: "Type DES requires mounted pack des-pack. Validation failed closed." });
+    } else if (validateUnit && !validateUnit(data)) {
       for (const error of validateUnit.errors ?? []) issues.push({ file, message: formatAjv(error) });
     }
     return data;

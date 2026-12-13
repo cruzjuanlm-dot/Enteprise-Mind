@@ -1,7 +1,5 @@
 import { parse } from "yaml";
 
-export const UNIT_SCHEMA_VERSION = 2;
-
 export const TYPE_CODES = ["DEC", "REQ", "ARC", "DS", "BR", "WF", "OQ"] as const;
 export type TypeCode = (typeof TYPE_CODES)[number];
 
@@ -11,13 +9,41 @@ export type UnitScope = (typeof SCOPES)[number];
 export const DOMAINS = ["market", "acquire", "deliver", "retain", "enable", "govern"] as const;
 export type UnitDomain = (typeof DOMAINS)[number];
 
-export const UNIT_FORMS = ["tutorial", "how-to", "reference", "explanation"] as const;
-export type UnitForm = (typeof UNIT_FORMS)[number];
-
 export const UNIT_STATUSES = ["Confirmed", "Proposed", "Rejected", "Superseded", "Unresolved"] as const;
 export type UnitStatus = (typeof UNIT_STATUSES)[number];
 
-// v1 files used lowercase lifecycle words. Readers map them onto schema v2.
+export const CORE_REQUIRED_FIELDS = [
+  "id",
+  "type",
+  "status",
+  "domain",
+  "scope",
+  "title",
+  "owner",
+  "meeting",
+  "meeting_date",
+  "source_id",
+  "systems_touched",
+  "acceptance_criteria",
+  "supersedes",
+] as const;
+
+export const UNKNOWN_ALLOWED_STATUSES = ["Proposed", "Unresolved"] as const;
+export const UNKNOWN_ALLOWED_FIELDS = ["owner", "systems_touched", "acceptance_criteria"] as const;
+export const REMOVED_CORE_FIELDS = [
+  "schema_version",
+  "form",
+  "project",
+  "version",
+  "entities",
+  "dependencies",
+  "due",
+  "approval",
+] as const;
+
+export const SOURCE_ID_PATTERN = /^[0-9a-f]{8}$|^[0-9a-f]{12}$/;
+
+// v1 files used lowercase lifecycle words. Readers map them onto the locked statuses.
 export const V1_STATUS_TO_V2: Record<string, UnitStatus> = {
   draft: "Proposed",
   accepted: "Confirmed",
@@ -48,6 +74,14 @@ export function asStringList(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter(Boolean);
 }
 
+export function isUnknownToken(value: unknown): boolean {
+  return value === "unknown";
+}
+
+export function statusAllowsUnknown(status: unknown): boolean {
+  return typeof status === "string" && (UNKNOWN_ALLOWED_STATUSES as readonly string[]).includes(status);
+}
+
 export const TYPE_LABEL: Record<TypeCode, string> = {
   DEC: "Decision",
   REQ: "Requirement",
@@ -68,15 +102,9 @@ export const TYPE_BLURB: Record<TypeCode, string> = {
   OQ: "A question that is not settled.",
 };
 
-// A v1 file may still use a three-digit sequence. v2 is exactly two digits.
+// A v1 file may still use a three-digit sequence. Core ids use exactly two digits.
 const UNIT_ID = /^([a-z0-9]+(?:-[a-z0-9]+)*)-([a-z0-9]+)-(DEC|REQ|ARC|DS|BR|WF|OQ)-(\d{2}|\d{3})$/;
 const V1_SEQ = /^(.*)-(DEC|REQ|ARC|DS|BR|WF|OQ)-(\d{3})$/;
-
-export function defaultForm(type: TypeCode): UnitForm {
-  if (type === "WF") return "how-to";
-  if (type === "DS" || type === "REQ" || type === "BR") return "reference";
-  return "explanation";
-}
 
 export function isTypeCode(value: unknown): value is TypeCode {
   return typeof value === "string" && (TYPE_CODES as readonly string[]).includes(value);
@@ -97,20 +125,10 @@ export function migrateUnitFrontmatter(input: Record<string, unknown>): Record<s
   if (typeof data.status === "string" && data.status in V1_STATUS_TO_V2) {
     data.status = V1_STATUS_TO_V2[data.status];
   }
-  const legacy = data.schema_version !== UNIT_SCHEMA_VERSION;
-  data.schema_version = UNIT_SCHEMA_VERSION;
-  if (legacy && isTypeCode(data.type)) {
-    if (typeof data.form !== "string" || !(UNIT_FORMS as readonly string[]).includes(data.form)) {
-      data.form = defaultForm(data.type);
-    }
-    if (data.type === "DEC" || data.type === "REQ") {
-      if (data.dependencies === undefined) data.dependencies = "unknown";
-      if (data.systems_touched === undefined) data.systems_touched = "unknown";
-      if (data.acceptance_criteria === undefined) data.acceptance_criteria = "unknown";
-      if (data.due === undefined) data.due = "unknown";
-      if (data.approval === undefined) data.approval = "unknown";
-    }
+  if (typeof data.source_id === "string") {
+    data.source_id = data.source_id.replace(/^source\./, "");
   }
+  for (const field of REMOVED_CORE_FIELDS) delete data[field];
   return data;
 }
 
@@ -143,6 +161,10 @@ export function projectSlug(projectId: string): string {
   return projectId.slice("project.".length);
 }
 
+export function projectIdFromSlug(slug: string): string {
+  return `project.${slug}`;
+}
+
 export function unitRelativePath(projectId: string, id: string): string {
   return `projects/${projectSlug(projectId)}/units/${id}.md`;
 }
@@ -169,4 +191,20 @@ export function nextUnitId(existingIds: Iterable<string>, projectId: string, sou
   }
   if (max >= 99) throw new Error(`Sequence numbers stop at 99 for ${prefix.slice(0, -1)}.`);
   return `${prefix}${String(max + 1).padStart(2, "0")}`;
+}
+
+export function coreFieldOrder(data: Record<string, unknown>): string[] {
+  return Object.keys(data).filter((key) => (CORE_REQUIRED_FIELDS as readonly string[]).includes(key));
+}
+
+export function coreFieldOrderError(data: Record<string, unknown>): string | null {
+  const actual = coreFieldOrder(data);
+  const expected = [...CORE_REQUIRED_FIELDS].filter((field) => field in data);
+  if (actual.length !== expected.length) return "Core fields must appear in the locked order.";
+  for (let index = 0; index < expected.length; index += 1) {
+    if (actual[index] !== expected[index]) {
+      return `Core fields must appear in this order: ${CORE_REQUIRED_FIELDS.join(", ")}.`;
+    }
+  }
+  return null;
 }

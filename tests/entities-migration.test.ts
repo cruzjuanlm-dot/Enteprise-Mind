@@ -37,6 +37,10 @@ const v2SchemaSql = fs.readFileSync(
   path.join(root, "supabase/migrations/20261213120000_v2_schema_private_transcripts.sql"),
   "utf8",
 );
+const desPackSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261213130000_des_pack_storage.sql"),
+  "utf8",
+);
 
 async function coreDatabase(): Promise<PGlite> {
   const db = new PGlite({ extensions: { pgcrypto } });
@@ -64,6 +68,7 @@ test("entities migration and seed apply on a fresh local database", { timeout: 1
   await db.exec(meetingsSql);
   await db.exec(projectionSql);
   await db.exec(v2SchemaSql);
+  await db.exec(desPackSql);
   await db.exec(seedSql);
 
   const tables = await db.query<{ relname: string; relrowsecurity: boolean }>(
@@ -132,6 +137,7 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
   await db.exec(triggerPathSql);
   await db.exec(workspaceSql);
   await db.exec(v2SchemaSql);
+  await db.exec(desPackSql);
   await db.exec(seedPilot);
   await db.exec(seedSql);
   await db.exec(seedMeetings);
@@ -174,7 +180,7 @@ test("core, entities, meetings, and admin tokens apply in timestamp order", { ti
   );
   assert.deepEqual(
     enumLabels.rows.map((row) => row.enumlabel),
-    ["DEC", "REQ", "ARC", "BR", "WF", "DS", "OQ"],
+    ["DEC", "REQ", "ARC", "BR", "WF", "DS", "OQ", "DES"],
   );
 
   const statuses = await db.query<{ status: string }>(
@@ -341,6 +347,32 @@ test("v2 migration remaps hosted-shaped unit_refs and keeps a null-owner public 
      where schemaname = 'storage' and tablename = 'objects'`,
   );
   assert.equal(objectPolicies.rows[0]?.count, 0);
+
+  await db.exec(desPackSql);
+  await db.exec(desPackSql);
+
+  const afterDes = await db.query<{ id: string; source_id: string; sub_type: string | null }>(
+    "select id, source_id, sub_type from flux.unit_refs order by id",
+  );
+  assert.deepEqual(
+    afterDes.rows.map((row) => row.source_id),
+    ["249215fe", "e37eae4c", "e37eae4c", "e37eae4c", "e37eae4c"],
+  );
+  assert.equal(afterDes.rows.every((row) => row.sub_type === null), true);
+
+  await db.exec(`
+    insert into flux.unit_refs (
+      id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path, sub_type
+    ) values (
+      'hearthline-8a2f5e9c-DES-01', 'DES', 'project', 'project.kilnwatch', '8a2f5e9c',
+      'Booking review', 1, 'Proposed', 'person-role.catalog-editor',
+      'tests/fixtures/flux/units/hearthline-8a2f5e9c-DES-01.md', 'ui-screen'
+    )
+  `);
+  const desRow = await db.query<{ sub_type: string }>(
+    "select sub_type from flux.unit_refs where id = 'hearthline-8a2f5e9c-DES-01'",
+  );
+  assert.equal(desRow.rows[0]?.sub_type, "ui-screen");
 
   await db.close();
 });

@@ -1,20 +1,19 @@
 ---
-schema_version: 2
 id: kilnwatch-seed-ARC-01
-title: Kiln Ledger and Studio Portal stay separate
 type: ARC
-form: explanation
-scope: project
-project: project.kilnwatch
-source_id: source.seed
-version: 1
 status: Confirmed
+domain: enable
+scope: project
+title: Kiln Ledger and Studio Portal stay separate
 owner: person-role.catalog-editor
-entities:
+meeting: Kilnwatch release standup
+meeting_date: 2026-11-20
+source_id: e37eae4c
+systems_touched:
   - system.kiln-ledger
   - system.studio-portal
-  - system.glaze-notebook
-  - integration.ledger-to-portal
+acceptance_criteria:
+  - Kiln Ledger keeps firing curves and Studio Portal shows a studio only the curves it is allowed to see.
 supersedes: null
 ---
 

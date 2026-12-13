@@ -1,19 +1,18 @@
 ---
-schema_version: 2
 id: kilnwatch-seed-DS-01
-title: Studio firing sheet
 type: DS
-form: reference
-scope: project
-project: project.kilnwatch
-source_id: source.seed
-version: 1
 status: Confirmed
+domain: deliver
+scope: project
+title: Studio firing sheet
 owner: person-role.catalog-editor
-entities:
+meeting: Kilnwatch release standup
+meeting_date: 2026-11-20
+source_id: e37eae4c
+systems_touched:
   - system.studio-portal
-  - use-case.instructor-opens-curve
-  - table-schema.firing-curve
+acceptance_criteria:
+  - The studio firing sheet shows curve id, studio code, peak temperature, and the day the curve was logged.
 supersedes: null
 ---
 

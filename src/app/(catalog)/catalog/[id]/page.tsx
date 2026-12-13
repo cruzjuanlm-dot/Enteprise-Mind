@@ -42,13 +42,15 @@ export default async function UnitPage({ params }: { params: Promise<{ id: strin
         </p>
         <h1>{unit.entry.title}</h1>
         <p className="mt-3 text-sm text-[var(--muted)]">
-          {unit.entry.id} · Version {unit.entry.version} · Owner {names.get(unit.entry.owner) ?? unit.entry.owner}
+          {unit.entry.id} · Owner {names.get(unit.entry.owner) ?? unit.entry.owner}
         </p>
         <p className="mt-2 text-sm text-[var(--muted)]">
           Project {names.get(unit.entry.project) ?? unit.entry.project} · Source {unit.entry.sourceId}
+          {unit.entry.meeting ? ` · ${unit.entry.meeting}` : ""}
+          {unit.entry.meetingDate ? ` · ${unit.entry.meetingDate}` : ""}
         </p>
         <p className="mt-2 text-sm text-[var(--muted)]">
-          Git history of <code>{unit.entry.path}</code> is the version log. The version number is a label in the file.
+          Git history of <code>{unit.entry.path}</code> is the version log.
           {unit.entry.supersedes ? ` This unit supersedes ${unit.entry.supersedes}.` : ""}
         </p>
         <div className="mt-6">
@@ -56,7 +58,7 @@ export default async function UnitPage({ params }: { params: Promise<{ id: strin
         </div>
       </article>
       <section className="panel p-5">
-        <h2 className="text-2xl">Entities</h2>
+        <h2 className="text-2xl">Systems touched</h2>
         <ul className="mt-3 grid gap-2 text-sm">
           {unit.entry.entities.map((entityId) => (
             <li key={entityId}>

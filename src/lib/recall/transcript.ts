@@ -12,6 +12,13 @@ export type MeetingNote = {
   ownerName: string | null;
 };
 
+export type DesignNote = {
+  title: string;
+  ownerName: string | null;
+  subType: string | null;
+  status: "Proposed";
+};
+
 export function sha256Hex(bytes: Uint8Array | string): string {
   const hash = createHash("sha256");
   hash.update(bytes);
@@ -74,19 +81,23 @@ export function runMeetingExtraction(
 export function extractMeetingNotes(text: string): {
   actions: MeetingNote[];
   decisions: MeetingNote[];
+  designs: DesignNote[];
   unresolved: UnresolvedClaim[];
 } {
   const drafts = extractDeterministic(text);
   const actions: MeetingNote[] = [];
   const decisions: MeetingNote[] = [];
+  const designs: DesignNote[] = [];
   const unresolved: UnresolvedClaim[] = [];
   for (const draft of drafts) {
     const note = { title: draft.title, ownerName: draft.ownerName };
     if (draft.unitType === "REQ") actions.push(note);
     else if (draft.unitType === "DEC") decisions.push(note);
-    else unresolved.push({ kind: draft.unitType, title: draft.title });
+    else if (draft.unitType === "DES") {
+      designs.push({ ...note, subType: draft.subType, status: draft.knowledgeStatus });
+    } else unresolved.push({ kind: draft.unitType, title: draft.title });
   }
-  return { actions, decisions, unresolved };
+  return { actions, decisions, designs, unresolved };
 }
 
 /** Segments with no labeled claim. The text is not returned. */

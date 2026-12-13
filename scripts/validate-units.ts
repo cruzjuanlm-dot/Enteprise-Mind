@@ -1,6 +1,16 @@
+import { SchemaLoadError } from "../src/lib/schema-layers";
 import { validateRepository } from "../src/lib/validate-content";
 
-const issues = validateRepository(process.cwd());
+let issues;
+try {
+  issues = validateRepository(process.cwd());
+} catch (error) {
+  if (error instanceof SchemaLoadError) {
+    console.error(`${error.file}: ${error.message}`);
+    process.exit(1);
+  }
+  throw error;
+}
 if (issues.length === 0) {
   console.log("Units, compositions, and seed entities are valid.");
   process.exit(0);

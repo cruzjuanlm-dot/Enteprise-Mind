@@ -1,0 +1,13 @@
+# Mounts a mock extension that tries to make source_id optional.
+schema_layers:
+  core: "ontology/schemas/core/unit.schema.yaml"
+  extensions:
+    - pack: "trace-bypass@0.0.1"
+      schema: "tests/fixtures/flux/extensions/source-id-optional.schema.yaml"
+
+validation_rules:
+  allow_extension_override_core: false
+  enforce_sequence_contiguity: true
+  require_entity_resolution: true
+  des_domain_routing:
+    ui-screen: [deliver, enable]
