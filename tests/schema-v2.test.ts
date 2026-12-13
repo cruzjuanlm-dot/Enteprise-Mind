@@ -47,7 +47,7 @@ test("a version 1 file validates after migration", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flux-v1-"));
   const file = path.join(dir, "kilnwatch-seed-DEC-001.md");
   fs.writeFileSync(file, V1);
-  const schema = JSON.parse(fs.readFileSync(path.join(root, "ontology/schemas/unit.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(root, "ontology/schemas/core/unit.schema.json"), "utf8"));
   const issues = validateUnitFile(file, {
     schema,
     entityIds: new Set(["person-role.catalog-editor", "decision.no-recordings"]),

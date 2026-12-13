@@ -10,7 +10,7 @@ import type { UnitIndexEntry } from "../src/lib/unit-index";
 const root = path.resolve(import.meta.dirname, "..");
 
 test("a company unit needs a domain and a requirement needs acceptance", () => {
-  const schema = JSON.parse(fs.readFileSync(path.join(root, "ontology/schemas/unit.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(root, "ontology/schemas/core/unit.schema.json"), "utf8"));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "flux-domain-"));
   const file = path.join(dir, "UNIT.md");
   fs.writeFileSync(

@@ -4,6 +4,7 @@ import path from "node:path";
 import { parse } from "yaml";
 import { deniedTerms } from "./denylist";
 import { asDomain, asOptionalString, asStringList, migrateUnitFrontmatter, migrateUnitId, parseFrontmatter, parseUnitId, projectSlug } from "./frontmatter";
+import { loadSchemaLayers, type LoadedLayers } from "./schema-layers";
 import {
   appendOnlyWorkingTree,
   ledgerMismatchMessages,
@@ -59,12 +60,12 @@ type Edge = { type: string; from: string; to: string };
 export function validateRepository(root: string): Issue[] {
   const issues: Issue[] = [];
   const ajv = new Ajv({ allErrors: true, strict: false });
-  const unitSchema = readJson(root, "ontology/schemas/unit.schema.json", issues);
+  const layers = loadSchemaLayers(root);
   const compSchema = readJson(root, "ontology/schemas/comp.schema.json", issues);
   const entities = readJson(root, "ontology/seed/entities.json", issues);
   const relationships = readJson(root, "ontology/seed/relationships.json", issues);
   const catalog = readYaml(root, "ontology/relationships.yaml", issues);
-  const validateUnit = compile(ajv, unitSchema);
+  const validateUnit = layers.validateCore;
   const validateComp = compile(ajv, compSchema);
   const schemas = loadEntitySchemas(root, ajv, issues);
 
@@ -164,7 +165,7 @@ export function validateRepository(root: string): Issue[] {
     if (frontmatterCount(markdown) !== 1) {
       issues.push({ file, message: "A file must contain one unit." });
     }
-    const data = readUnitData(root, file, validateUnit, issues);
+    const data = readUnitData(root, file, validateUnit, layers, issues);
     if (!data) continue;
     const id = typeof data.id === "string" ? data.id : "";
     const parsedId = id ? parseUnitId(id) : null;
@@ -525,11 +526,14 @@ function readUnitData(
   root: string,
   file: string,
   validateUnit: ValidateFunction | null,
+  layers: LoadedLayers,
   issues: Issue[],
 ): Record<string, unknown> | null {
   try {
     const data = migrateUnitFrontmatter(parseFrontmatter(fs.readFileSync(path.join(root, file), "utf8")).data);
-    if (validateUnit && !validateUnit(data)) {
+    if (data.type === "DES" && !layers.mountedTypes.has("DES")) {
+      issues.push({ file, message: "Type DES requires mounted pack des-pack. Validation failed closed." });
+    } else if (validateUnit && !validateUnit(data)) {
       for (const error of validateUnit.errors ?? []) issues.push({ file, message: formatAjv(error) });
     }
     return data;

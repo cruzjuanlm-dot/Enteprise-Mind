@@ -219,6 +219,9 @@ export class SupabaseRepository implements Repository {
   }
 
   async insertUnits(units: NewUnit[]): Promise<KnowledgeUnit[]> {
+    if (units.some((unit) => unit.unitType === "DES")) {
+      throw new Error("AI-extracted DES units stay Proposed and are not written to knowledge_units.");
+    }
     if (units.length === 0) return [];
     const { data, error } = await this.service
       .from("knowledge_units")

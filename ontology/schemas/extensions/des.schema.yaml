@@ -1,0 +1,44 @@
+# ontology/schemas/extensions/des.schema.yaml
+schema_version: "1.0.0"
+extends: "core/unit.schema.yaml"
+type_code: DES
+name: Design Specification
+description: >
+  Captures concrete interface, product, brand, dashboard, or organizational
+  design specifications that cannot be reduced to system architecture (ARC)
+  or rationale alone (DEC).
+
+# Inherits all mandatory core fields from schema version 2, including
+# id, type, status, domain, scope, title, owner, meeting, meeting_date,
+# source_id, systems_touched, acceptance_criteria, and supersedes.
+# Schema version 2 also requires schema_version, form, project, version,
+# and entities. DS stays Data Source. DES is this extension, not a core type.
+
+required_extension_fields:
+  sub_type:
+    type: enum
+    values:
+      - ui-screen
+      - ui-component
+      - product-spec
+      - brand-asset
+      - dashboard-artifact
+      - org-design
+
+optional_extension_fields:
+  design_artifacts:
+    type: array[string]
+  target_personas:
+    type: array[string]
+  ui_constraints:
+    type: object
+    properties:
+      contrast_compliant: boolean
+      max_screen_density_pct: number
+      min_whitespace_pct: number
+      non_destructive_default: boolean
+      secondary_color_indicator: boolean
+  related_decisions:
+    type: array[string]
+  related_workflows:
+    type: array[string]

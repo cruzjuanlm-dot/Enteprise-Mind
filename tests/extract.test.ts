@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { extractDeterministic } from "../src/lib/extract";
+import { extractDeterministic, renderExtractedDesignUnit, sanitizeDraft } from "../src/lib/extract";
+import { extractMeetingNotes } from "../src/lib/recall/transcript";
 import { normalizeTranscript } from "../src/lib/normalize";
 import { SAMPLE_TRANSCRIPT } from "../src/lib/sample";
 
@@ -66,6 +67,48 @@ test("vtt and json normalize into the same shape", () => {
   }
   const units = extractDeterministic(vtt.ok ? vtt.text : "");
   assert.equal(units[0]?.title, "Ship the queue");
+});
+
+test("an extracted design specification stays Proposed", () => {
+  const [screen] = extractDeterministic(
+    "UI screen: Booking review keeps non-destructive defaults\nDetails: Density stays under 40 percent.\n",
+  );
+  assert.equal(screen.unitType, "DES");
+  assert.equal(screen.subType, "ui-screen");
+  assert.equal(screen.knowledgeStatus, "Proposed");
+
+  const notes = extractMeetingNotes("Design specification: Kiln mark placement\nDetails: Use it on market surfaces.\n");
+  assert.equal(notes.designs[0]?.status, "Proposed");
+  assert.equal(notes.designs[0]?.subType, null);
+  assert.equal(notes.decisions.length, 0);
+
+  const sealed = sanitizeDraft({
+    unitType: "DES",
+    title: "Booking review",
+    requestedStatus: "Confirmed",
+    subType: "ui-screen",
+  });
+  assert.equal(sealed?.knowledgeStatus, "Proposed");
+  assert.equal(sealed?.unitType, "DES");
+
+  const markdown = renderExtractedDesignUnit({
+    id: "hearthline-8a2f5e9c-DES-01",
+    title: "Booking review keeps non-destructive defaults",
+    projectId: "project.hearthline",
+    sourceId: "source.8a2f5e9c",
+    owner: "person-role.product-designer",
+    entities: ["person-role.product-designer"],
+    body: "The screen keeps 50 percent white space.",
+    subType: "ui-screen",
+    requestedStatus: "Confirmed",
+  });
+  assert.match(markdown, /type: DES/);
+  assert.match(markdown, /status: Proposed/);
+  assert.match(markdown, /sub_type: ui-screen/);
+  assert.equal(markdown.includes("Confirmed"), false);
+
+  const decision = extractDeterministic("Design decision: Keep the curve id\n");
+  assert.equal(decision[0]?.unitType, "DEC");
 });
 
 test("empty and broken transcripts are rejected", () => {

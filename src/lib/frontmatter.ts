@@ -72,9 +72,9 @@ export const TYPE_BLURB: Record<TypeCode, string> = {
 const UNIT_ID = /^([a-z0-9]+(?:-[a-z0-9]+)*)-([a-z0-9]+)-(DEC|REQ|ARC|DS|BR|WF|OQ)-(\d{2}|\d{3})$/;
 const V1_SEQ = /^(.*)-(DEC|REQ|ARC|DS|BR|WF|OQ)-(\d{3})$/;
 
-export function defaultForm(type: TypeCode): UnitForm {
+export function defaultForm(type: TypeCode | "DES"): UnitForm {
   if (type === "WF") return "how-to";
-  if (type === "DS" || type === "REQ" || type === "BR") return "reference";
+  if (type === "DS" || type === "REQ" || type === "BR" || type === "DES") return "reference";
   return "explanation";
 }
 

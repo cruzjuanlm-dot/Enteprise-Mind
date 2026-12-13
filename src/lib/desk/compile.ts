@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { deniedTerms } from "../denylist";
+import type { DraftUnit, UnitType } from "../domain";
 import { extractDeterministic } from "../extract";
 import { DESK_PROJECT_ID, type CompilationRecord, type DeskProposal, type DeskSnapshot } from "./types";
 
@@ -60,7 +61,7 @@ export function addCompilation(state: DeskSnapshot, text: string, now: string): 
   if (!trimmed) return { ok: false, reason: "empty", proposals: [], state };
   if (deniedTerms(trimmed).length > 0) return { ok: false, reason: "denied", proposals: [], state };
 
-  const drafts = extractDeterministic(trimmed);
+  const drafts = extractDeterministic(trimmed).filter(isCoreDraft);
   const sourceId = sourceIdFor(trimmed);
   const already = state.proposals.filter((proposal) => proposal.sourceId === sourceId);
   const published = state.units.some((unit) => unit.sourceId === sourceId);
@@ -120,4 +121,8 @@ export function addCompilation(state: DeskSnapshot, text: string, now: string): 
       compilations: [...state.compilations, record],
     },
   };
+}
+
+function isCoreDraft(draft: DraftUnit): draft is DraftUnit & { unitType: UnitType } {
+  return draft.unitType !== "DES";
 }

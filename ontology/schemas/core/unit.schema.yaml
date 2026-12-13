@@ -1,0 +1,5 @@
+# Spec filename for the locked core contract.
+# The schema body is unit.schema.json in this directory (schema version 2).
+# This file is not a second contract.
+schema_file: unit.schema.json
+schema_version: 2

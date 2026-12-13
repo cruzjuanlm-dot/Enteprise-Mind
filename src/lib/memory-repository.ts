@@ -159,6 +159,9 @@ export class MemoryRepository implements Repository {
 
   async insertUnits(units: NewUnit[]): Promise<KnowledgeUnit[]> {
     const created = units.map((unit) => {
+      if (unit.unitType === "DES") {
+        throw new Error("AI-extracted DES units stay Proposed and are not written to knowledge_units.");
+      }
       const timestamp = now();
       const row: KnowledgeUnit = {
         id: crypto.randomUUID(),

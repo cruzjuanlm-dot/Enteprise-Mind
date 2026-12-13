@@ -137,7 +137,9 @@ export type UnitListItem = KnowledgeUnit & {
 };
 
 export type DraftUnit = {
-  unitType: UnitType;
+  unitType: UnitType | "DES";
+  subType: string | null;
+  knowledgeStatus: "Proposed";
   title: string;
   body: string;
   sourceExcerpt: string;

@@ -1,0 +1,19 @@
+# Sample org mount. Phase 2 moves this file to the flux-knowledge-base repo root.
+# Paths are relative to the Enteprise-Mind checkout until that move.
+schema_layers:
+  core: "ontology/schemas/core/unit.schema.yaml"
+  extensions:
+    - pack: "des-pack@1.0.0"
+      schema: "ontology/schemas/extensions/des.schema.yaml"
+
+validation_rules:
+  allow_extension_override_core: false
+  enforce_sequence_contiguity: true
+  require_entity_resolution: true
+  des_domain_routing:
+    ui-screen: [deliver, enable]
+    ui-component: [deliver, enable]
+    product-spec: [deliver, acquire, market]
+    brand-asset: [market, acquire]
+    dashboard-artifact: [deliver, retain, govern]
+    org-design: [enable, govern]

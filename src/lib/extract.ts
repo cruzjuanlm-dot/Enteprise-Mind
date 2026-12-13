@@ -2,11 +2,13 @@ import { createGateway, generateText, Output } from "ai";
 import { z } from "zod";
 import type { DraftUnit, FieldPresence, UnitType } from "./domain";
 import { UNIT_TYPES } from "./domain";
+import { renderKnowledgeUnit } from "./durable-catalog";
+import type { UnitDomain } from "./frontmatter";
 import { describeKnowledgeUnitInstructions } from "./knowledge/instructions";
 import { llmEnabled, modelMode, qwediaCredential, qwediaModel } from "./llm";
 
 const HEADER =
-  /^(?:([^:\n]{1,80}):\s+)?(design decision|pending task|open question|business rule|data source|decision|task|action|requirement|architecture|rule|workflow|procedure|risk|question|term|glossary)\s*:\s*(.+)$/i;
+  /^(?:([^:\n]{1,80}):\s+)?(ui screen|ui component|product spec|brand asset|dashboard artifact|org design|screen specification|design specification|design decision|pending task|open question|business rule|data source|decision|task|action|requirement|architecture|rule|workflow|procedure|risk|question|term|glossary)\s*:\s*(.+)$/i;
 const FIELD =
   /^(owner|dependencies|dependency|systems touched|systems|acceptance criteria|acceptance|due date|due|approval required|approval|details|body|context)\s*:\s*(.*)$/i;
 const UNKNOWN = /^(unknown|unspecified|tbd|n\/a|not specified|not stated)$/i;
@@ -21,6 +23,7 @@ const EXTRACTION_JSON_CONTRACT =
   "Each unit has unitType (DEC, REQ, ARC, BR, WF, DS, or OQ), title, body, sourceExcerpt, " +
   "and owner, dependencies, systems, acceptanceCriteria, dueDate, approvalRequired. " +
   'Each of those six fields is {"presence":"known","value":...} or {"presence":"unknown"}. ' +
+  "A design specification uses unitType DES and status Proposed. Never mark an extracted DES unit Confirmed. " +
   "Never invent an owner, system, date, dependency, acceptance criterion, or approval. Missing means unknown. " +
   "dueDate value must be YYYY-MM-DD. approvalRequired value must be boolean. dependencies and systems values must be string arrays. " +
   "Do not include the raw transcript in the JSON.";
@@ -69,9 +72,46 @@ export function extractDeterministic(text: string): DraftUnit[] {
   return blocks.slice(0, MAX_UNITS).map(toDraft).filter((unit) => unit.title.length > 0);
 }
 
-export function sanitizeDraft(input: Partial<DraftUnit> | null | undefined): DraftUnit | null {
+/** Extraction never ratifies a unit. A DES unit stays Proposed even if a model asks for Confirmed. */
+export function sealExtractedStatus(unitType: string, requested: unknown): "Proposed" {
+  if (unitType === "DES" && requested === "Confirmed") return "Proposed";
+  return "Proposed";
+}
+
+export function renderExtractedDesignUnit(input: {
+  id: string;
+  title: string;
+  projectId: string;
+  sourceId: string;
+  owner: string;
+  entities: string[];
+  body: string;
+  subType?: string | null;
+  requestedStatus?: unknown;
+  scope?: "project" | "company";
+  domain?: UnitDomain | null;
+}): string {
+  return renderKnowledgeUnit({
+    id: input.id,
+    title: input.title,
+    type: "DES",
+    scope: input.scope ?? "project",
+    projectId: input.projectId,
+    sourceId: input.sourceId,
+    owner: input.owner,
+    entities: input.entities,
+    body: input.body,
+    status: sealExtractedStatus("DES", input.requestedStatus),
+    subType: input.subType ?? null,
+    domain: input.domain ?? null,
+  });
+}
+
+export function sanitizeDraft(
+  input: (Partial<DraftUnit> & { requestedStatus?: unknown }) | null | undefined,
+): DraftUnit | null {
   if (!input) return null;
-  const unitType = asUnitType(input.unitType);
+  const unitType = asExtractedType(input.unitType);
   const title = cleanText(input.title, 200);
   if (!unitType || !title) return null;
   const body = cleanText(input.body, 4000) || title;
@@ -84,6 +124,8 @@ export function sanitizeDraft(input: Partial<DraftUnit> | null | undefined): Dra
   const approval = presenceBoolean(input.approvalPresence, input.approvalRequired);
   return {
     unitType,
+    subType: typeof input.subType === "string" ? input.subType : null,
+    knowledgeStatus: sealExtractedStatus(unitType, input.requestedStatus),
     title,
     body,
     sourceExcerpt: excerpt,
@@ -246,7 +288,9 @@ function readModelUnits(parsed: unknown): DraftUnit[] {
     if (!item || typeof item !== "object") continue;
     const record = item as Record<string, unknown>;
     const draft = sanitizeDraft({
-      unitType: asUnitType(record.unitType) ?? undefined,
+      unitType: asExtractedType(record.unitType) ?? undefined,
+      subType: typeof record.subType === "string" ? record.subType : null,
+      requestedStatus: record.status,
       title: typeof record.title === "string" ? record.title : undefined,
       body: typeof record.body === "string" ? record.body : undefined,
       sourceExcerpt: typeof record.sourceExcerpt === "string" ? record.sourceExcerpt : undefined,
@@ -315,6 +359,8 @@ function toDraft(block: Block): DraftUnit {
   const body = cleanText(block.fields.details, 4000) || block.title;
   return {
     unitType,
+    subType: subTypeFor(block.kind),
+    knowledgeStatus: sealExtractedStatus(unitType, undefined),
     title: block.title.slice(0, 200),
     body,
     sourceExcerpt: block.raw.join("\n").slice(0, 2000),
@@ -333,7 +379,8 @@ function toDraft(block: Block): DraftUnit {
   };
 }
 
-function kindToType(kind: string): UnitType {
+function kindToType(kind: string): UnitType | "DES" {
+  if (isDesignKind(kind)) return "DES";
   if (kind === "decision" || kind === "design decision") return "DEC";
   if (kind === "task" || kind === "pending task" || kind === "action" || kind === "requirement") return "REQ";
   if (kind === "architecture") return "ARC";
@@ -427,7 +474,31 @@ function presenceBoolean(
   return { presence: "known", value };
 }
 
-function asUnitType(value: unknown): UnitType | null {
+function isDesignKind(kind: string): boolean {
+  return (
+    kind === "design specification" ||
+    kind === "ui screen" ||
+    kind === "screen specification" ||
+    kind === "ui component" ||
+    kind === "product spec" ||
+    kind === "brand asset" ||
+    kind === "dashboard artifact" ||
+    kind === "org design"
+  );
+}
+
+function subTypeFor(kind: string): string | null {
+  if (kind === "ui screen" || kind === "screen specification") return "ui-screen";
+  if (kind === "ui component") return "ui-component";
+  if (kind === "product spec") return "product-spec";
+  if (kind === "brand asset") return "brand-asset";
+  if (kind === "dashboard artifact") return "dashboard-artifact";
+  if (kind === "org design") return "org-design";
+  return null;
+}
+
+function asExtractedType(value: unknown): UnitType | "DES" | null {
+  if (value === "DES") return "DES";
   return typeof value === "string" && (UNIT_TYPES as readonly string[]).includes(value) ? (value as UnitType) : null;
 }
 

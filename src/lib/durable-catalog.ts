@@ -87,7 +87,7 @@ export function repositorySlug(env: NodeJS.ProcessEnv, cwd: string): string {
 export function renderKnowledgeUnit(input: {
   id: string;
   title: string;
-  type: TypeCode;
+  type: TypeCode | "DES";
   scope: UnitScope;
   projectId: string;
   sourceId: string;
@@ -104,6 +104,7 @@ export function renderKnowledgeUnit(input: {
   systemsTouched?: string[] | "unknown";
   due?: string | null;
   approval?: string | null;
+  subType?: string | null;
 }): string {
   const frontmatter: Record<string, unknown> = {
     schema_version: 2,
@@ -120,6 +121,7 @@ export function renderKnowledgeUnit(input: {
     entities: input.entities,
     supersedes: input.supersedes ?? null,
   };
+  if (input.subType) frontmatter.sub_type = input.subType;
   if (input.scope === "company" && input.domain) frontmatter.domain = input.domain;
   if (input.type === "DEC" || input.type === "REQ") {
     frontmatter.dependencies = input.dependencies ?? "unknown";
@@ -157,6 +159,11 @@ const FRONT_KEYS = [
   "dependencies",
   "due",
   "approval",
+  "design_artifacts",
+  "target_personas",
+  "ui_constraints",
+  "related_decisions",
+  "related_workflows",
 ] as const;
 
 export function withCompanyScope(markdown: string, domain: UnitDomain): string {

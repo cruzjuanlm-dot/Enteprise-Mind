@@ -45,7 +45,7 @@ field notes stay allowed.
 Feld Entertainment is not part of this catalog.
 `,
   );
-  const schema = JSON.parse(fs.readFileSync(path.join(root, "ontology/schemas/unit.schema.json"), "utf8"));
+  const schema = JSON.parse(fs.readFileSync(path.join(root, "ontology/schemas/core/unit.schema.json"), "utf8"));
   const issues = validateUnitFile(bad, {
     schema,
     entityIds: new Set(["person-role.catalog-editor"]),

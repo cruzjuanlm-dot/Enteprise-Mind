@@ -195,9 +195,15 @@ export async function runExtraction(
       seen.add(key);
       return true;
     });
-    if (fresh.length > 0) {
+    for (const draft of fresh) {
+      if (draft.unitType === "DES" && draft.knowledgeStatus !== "Proposed") {
+        throw new Error("AI-extracted DES units must stay Proposed.");
+      }
+    }
+    const stored = fresh.filter((draft) => draft.unitType !== "DES");
+    if (stored.length > 0) {
       await repo.insertUnits(
-        fresh.map((draft) => ({
+        stored.map((draft) => ({
           ...draft,
           tenantId: transcript.tenantId,
           projectId: transcript.projectId,
@@ -207,7 +213,7 @@ export async function runExtraction(
       );
     }
     await repo.setJobStatus(jobId, "ready_for_review");
-    console.info(JSON.stringify({ event: "job_status", jobId, status: "ready_for_review", units: fresh.length }));
+    console.info(JSON.stringify({ event: "job_status", jobId, status: "ready_for_review", units: stored.length }));
   } catch (error) {
     const reason = failureReason(error);
     console.error(JSON.stringify({ event: "job_status", jobId, status: "failed", reason }));
