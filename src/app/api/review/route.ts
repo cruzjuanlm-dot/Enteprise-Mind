@@ -14,9 +14,9 @@ export async function POST(request: Request) {
     await repo.reviewUnit(actor, unitId, action);
     if (!wantsHtml(request)) return NextResponse.json({}, { status: 200 });
     const result = action === "accept" ? "accepted" : "rejected";
-    return redirectTo(request, `/review?result=${result}`);
+    return redirectTo(request, `/triage/reviews?result=${result}`);
   } catch (error) {
-    return errorResponse(request, error, "/review");
+    return errorResponse(request, error, "/triage/reviews");
   }
 }
 

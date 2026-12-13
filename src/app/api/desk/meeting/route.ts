@@ -5,5 +5,5 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   advanceDeskMeeting();
-  return redirectTo(request, "/meetings");
+  return redirectTo(request, "/capture");
 }

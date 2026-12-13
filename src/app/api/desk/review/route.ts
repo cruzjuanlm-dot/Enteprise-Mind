@@ -18,18 +18,18 @@ export async function POST(request: Request) {
   if (action === "reject") {
     const outcome = rejectDeskProposal(id);
     const code = outcome.ok ? "rejected" : outcome.reason;
-    return redirectTo(request, `/proposals?result=${code}`);
+    return redirectTo(request, `/triage/proposals?result=${code}`);
   }
   if (action === "save") {
     const outcome = saveDeskProposal(id, patch);
     const code = outcome.ok ? "saved" : outcome.reason;
-    return redirectTo(request, `/proposals?id=${id}&result=${code}`);
+    return redirectTo(request, `/triage/proposals?id=${id}&result=${code}`);
   }
   if (action === "approve") {
     const outcome = await approveDeskProposal(id, patch);
-    if (!outcome.ok) return redirectTo(request, `/proposals?id=${id}&error=${outcome.reason}`);
+    if (!outcome.ok) return redirectTo(request, `/triage/proposals?id=${id}&error=${outcome.reason}`);
     const code = outcome.publish.mode === "pull_request" ? "pull_request" : "approved";
     return redirectTo(request, `/units/${outcome.value.id}?result=${code}`);
   }
-  return redirectTo(request, "/proposals?error=invalid");
+  return redirectTo(request, "/triage/proposals?error=invalid");
 }
