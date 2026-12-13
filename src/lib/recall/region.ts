@@ -19,3 +19,22 @@ export function recallBotUrl(region: string): string {
 export function recallTranscriptUrl(region: string, transcriptId: string): string {
   return `${recallApiOrigin(region)}/api/v1/transcript/${encodeURIComponent(transcriptId)}/`;
 }
+
+export function recallCalendarsUrl(region: string): string {
+  return `${recallApiOrigin(region)}/api/v2/calendars/`;
+}
+
+export function recallCalendarUrl(region: string, calendarId: string): string {
+  return `${recallApiOrigin(region)}/api/v2/calendars/${encodeURIComponent(calendarId)}/`;
+}
+
+export function recallCalendarEventsUrl(region: string, calendarId: string, updatedAtGte: string): string {
+  const url = new URL(`${recallApiOrigin(region)}/api/v2/calendar-events/`);
+  url.searchParams.set("calendar_id", calendarId);
+  url.searchParams.set("updated_at__gte", updatedAtGte);
+  return url.toString();
+}
+
+export function recallCalendarEventBotUrl(region: string, eventId: string): string {
+  return `${recallApiOrigin(region)}/api/v2/calendar-events/${encodeURIComponent(eventId)}/bot/`;
+}

@@ -50,6 +50,8 @@ Copy `.env.example` and set values only in a local untracked env file or in the 
 | `RECALL_REGION` | Required with the API key. Region slug for the Recall origin |
 | `RECALL_WORKSPACE_SECRET` | Required to accept Recall webhooks. `whsec_` prefix |
 | `RECALL_DOWNLOAD_HOSTS` | Required to download a transcript. Comma-separated HTTPS hosts |
+| `RECALL_CALENDAR_ID` | Optional. When set, Calendar V2 webhooks for any other calendar are ignored |
+| `FLUX_CALENDAR_ALLOWED_ORGANIZERS` | Optional. Comma-separated organizer emails or domains. Unset allows any organizer |
 | `FLUX_SUBSCRIPTION_ACTIVE` | Required to send a bot. `true` or the request is rejected. Stripe is not connected |
 | `FLUX_BOTS_AUTH_SECRET` | Required on `POST /api/bots` for the internal caller. Callers send `Authorization: Bearer` |
 | `FLUX_TOKEN_PEPPER` | Required to create or verify a personal `flux_` token. Server only. HMAC key |
@@ -103,7 +105,7 @@ A second slice stores governed writing in git and entity rows for a fictional co
 
 `20261108120000_core.sql` still creates `public.transcripts` and, when Storage exists, a private `transcript-payloads` bucket. That contradicts zero retention. Those objects are unchanged here.
 
-`supabase/migrations/20261124120000_meetings.sql` adds meetings, bots, hash-only meeting artifacts, and action items. `calendar_event_id` is reserved for a later calendar slice and is null here. Apply the chain locally, then `supabase/seed.sql`, `supabase/seed_entities.sql`, and `supabase/seed_meetings.sql`. Do not apply it to a hosted project.
+`supabase/migrations/20261124120000_meetings.sql` adds meetings, bots, hash-only meeting artifacts, and action items. `calendar_event_id` stores the Recall calendar event id when Calendar V2 schedules a bot. It stays null for a manual deploy. No new migration is required. Apply the chain locally, then `supabase/seed.sql`, `supabase/seed_entities.sql`, and `supabase/seed_meetings.sql`. Do not apply it to a hosted project.
 
 ## Meeting bot
 
@@ -119,7 +121,25 @@ On `transcript.done` the job reads `GET /api/v1/transcript/{id}/` from the regio
 
 When `GITHUB_TOKEN` or `FLUX_GITHUB_TOKEN` is set (and `GITHUB_REPOSITORY` or a GitHub origin remote identifies the repo), those units open a draft pull request. Otherwise they are written to the working tree. Desk approval uses the same writer. Approving a proposal, or promoting a unit to company scope, writes `projects/{id}/units/{ProjectID}-{SourceIDShort}-{TypeCode}-{Seq}.md`, refreshes `INDEX.md`, and appends the source id to the ledger. The same source and unit are not written twice. A read-only filesystem, such as Vercel, cannot write the working tree. With a token it opens the draft pull request instead. With no token it returns a visible error and does not pretend the unit was saved. The file stores the source id and the unit, not the transcript.
 
-Subscribe the webhook to `bot.joining_call`, `bot.in_waiting_room`, `bot.in_call_not_recording`, `bot.recording_permission_allowed`, `bot.recording_permission_denied`, `bot.in_call_recording`, `bot.call_ended`, `bot.done`, `bot.fatal`, `recording.done`, `transcript.done`, and `transcript.failed`. This repository does not register that webhook.
+Subscribe the webhook to `calendar.update`, `calendar.sync_events`, `bot.joining_call`, `bot.in_waiting_room`, `bot.in_call_not_recording`, `bot.recording_permission_allowed`, `bot.recording_permission_denied`, `bot.in_call_recording`, `bot.call_ended`, `bot.done`, `bot.fatal`, `recording.done`, `transcript.done`, and `transcript.failed`. Calendar V2 uses the same workspace secret and the same `/api/webhooks/recall` route. This repository does not register that webhook.
+
+## Calendar auto-join
+
+Invite a dedicated Google account to a Google Meet, and Flux Bot joins from that calendar.
+
+1. Create the Google account people will invite.
+2. Create an OAuth client and a refresh token for that account. Recall's [Google Calendar guide](https://docs.recall.ai/docs/calendar-v2-google-calendar) lists the scopes. An unverified Google client expires refresh tokens after seven days.
+3. Put `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REFRESH_TOKEN`, `RECALL_API_KEY`, and `RECALL_REGION` in the local env. Do not commit them.
+4. Run `npx tsx scripts/connect-recall-calendar.ts`. It prints only the Recall `calendar_id`. If that workspace already has one Google calendar, it prints that id and does not create another. If it has more than one, the script exits with `multiple_google_calendars` and creates nothing.
+5. Set `RECALL_CALENDAR_ID` to that id on the server. Leave it unset only when a local test should accept every calendar webhook.
+6. Leave `FLUX_CALENDAR_ALLOWED_ORGANIZERS` unset to allow any organizer. Before production, set a comma-separated list of emails or domains, for example `hearthline.test,ada@partner.test`. A domain matches every organizer at that domain. An entry that contains `@` matches that address. `@hearthline.test` is also a domain. An organizer outside the list does not get a bot.
+7. `FLUX_SUBSCRIPTION_ACTIVE` must still be true. Scheduling uses `POST /api/v2/calendar-events/{id}/bot/` with deduplication key `{start_time}-{meeting_url}` and the same Flux Bot config as the manual Google Meet deploy (`Flux Bot`, `recallai_streaming`, a 600 second waiting-room timeout). Recall fills `meeting_url` and `join_at` from the event, so those fields are omitted. The meeting row is stored on the existing `calendar_event_id` column. The bot row stores `bots[].bot_id` with status `scheduled`, which is what later `bot.*` and `transcript.done` webhooks match. Extraction still uses the Flux Knowledge Custodian spec and then discards the transcript.
+
+`calendar.sync_events` is handled after the 200 response. The job reads `GET /api/v2/calendar-events/?calendar_id=...&updated_at__gte=<last_updated_ts>` and follows `next`. Deleted events are not scheduled. A bot already scheduled for a deleted event is marked `cancelled`. Recall unschedules that bot. A declined invite (the calendar owner's `responseStatus`), a non-Meet event, or an organizer outside the allowlist is not scheduled. If a bot was already attached, Flux removes it and marks the row `cancelled`.
+
+`calendar.update` fetches the calendar and logs `recall_calendar_disconnected` when the status is `disconnected`. A disconnected calendar stops scheduling until the refresh token is replaced in Recall.
+
+Flux Bot waits in the Google Meet lobby unless the meeting access is Open, or a paid Google Workspace signed-in bot (SAML) is configured. This slice does not sign the bot into Google. The host admits Flux Bot from the lobby, or sets the meeting to Open.
 
 ## Admin, tokens, and MCP
 
@@ -159,4 +179,4 @@ The client must accept both `application/json` and `text/event-stream`. Claude D
 
 ## Not in this slice
 
-Connector catalog, SSO, glossary browsing, graph pages, execution, approval gates for side effects, unattended work, Calendar V2 auto-join, Stripe billing, and model-backed meeting extraction.
+Connector catalog, SSO, glossary browsing, graph pages, execution, approval gates for side effects, unattended work, Stripe billing, and model-backed meeting extraction.

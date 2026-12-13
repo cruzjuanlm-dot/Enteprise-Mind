@@ -16,6 +16,7 @@ test("Google Meet payload names Flux Bot and keeps recallai_streaming", () => {
   assert.equal(payload.meeting_url, MEET);
   assert.equal(payload.join_at, "2026-12-11T12:20:00.000Z");
   assert.deepEqual(payload.recording_config.transcript.provider.recallai_streaming, {});
+  assert.equal(payload.automatic_leave?.waiting_room_timeout, 600);
   assert.equal(canonicalGoogleMeetUrl("https://meet.google.com/abc-defg-hij?authuser=0"), MEET);
   assert.equal(canonicalGoogleMeetUrl("https://meet.google.com/lookup/Abcd_123"), "https://meet.google.com/lookup/Abcd_123");
   for (const bad of [

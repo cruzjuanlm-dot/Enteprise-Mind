@@ -34,13 +34,30 @@ export function canonicalGoogleMeetUrl(raw: string): string | null {
 }
 
 /**
- * Google Meet Create Bot body. Transcription stays on Recall's built-in
- * `recallai_streaming` provider so `/api/webhooks/recall` still receives `transcript.done`.
+ * Google Meet caps `waiting_room_timeout` at 600 seconds. Recall's generic default
+ * is 1200, which Meet rejects, so Flux Bot states the Meet cap explicitly.
  */
-export function googleMeetBotPayload(meetingUrl: string, joinAt?: string | null): CreateBotPayload {
-  const payload: CreateBotPayload = {
-    meeting_url: meetingUrl,
+export const FLUX_WAITING_ROOM_TIMEOUT_SECONDS = 600;
+
+export type FluxBotConfig = {
+  bot_name: string;
+  automatic_leave: {
+    waiting_room_timeout: number;
+  };
+  recording_config: CreateBotPayload["recording_config"];
+};
+
+/**
+ * Shared Flux Bot body for the manual Google Meet deploy and Calendar V2.
+ * Calendar scheduling omits `meeting_url` and `join_at`; Recall fills those
+ * from the calendar event.
+ */
+export function fluxBotConfig(): FluxBotConfig {
+  return {
     bot_name: FLUX_BOT_NAME,
+    automatic_leave: {
+      waiting_room_timeout: FLUX_WAITING_ROOM_TIMEOUT_SECONDS,
+    },
     recording_config: {
       transcript: {
         provider: {
@@ -49,12 +66,24 @@ export function googleMeetBotPayload(meetingUrl: string, joinAt?: string | null)
       },
     },
   };
+}
+
+/**
+ * Google Meet Create Bot body. Transcription stays on Recall's built-in
+ * `recallai_streaming` provider so `/api/webhooks/recall` still receives `transcript.done`.
+ */
+export function googleMeetBotPayload(meetingUrl: string, joinAt?: string | null): CreateBotPayload {
+  const payload: CreateBotPayload = {
+    meeting_url: meetingUrl,
+    ...fluxBotConfig(),
+  };
   if (joinAt) payload.join_at = joinAt;
   return payload;
 }
 
 export function clientBotStatus(raw: string): ClientBotStatus {
   const value = raw.trim().toLowerCase();
+  if (value === "cancelled" || value === "canceled") return "error";
   if (value.includes("fatal") || value.includes("fail") || value.includes("denied") || value === "error") return "error";
   if (value === "done" || value === "transcript_processed" || value === "bot.done") return "done";
   if (IN_CALL.has(value)) return "in_call";
@@ -73,6 +102,7 @@ export function clientStatusLabel(status: ClientBotStatus): string {
 
 export function clientStatusDetail(status: ClientBotStatus, raw?: string): string {
   if (raw === "scheduled") return "Flux Bot is scheduled to join the Google Meet. The transcript is not stored.";
+  if (raw === "cancelled" || raw === "canceled") return "Flux Bot will not join this meeting. No transcript was stored.";
   switch (status) {
     case "joining":
       return "Flux Bot is joining the Google Meet. The transcript is not stored.";
