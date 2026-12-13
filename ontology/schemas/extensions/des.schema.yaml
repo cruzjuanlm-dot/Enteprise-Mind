@@ -8,11 +8,11 @@ description: >
   design specifications that cannot be reduced to system architecture (ARC)
   or rationale alone (DEC).
 
-# Inherits all mandatory core fields from schema version 2, including
+# Inherits all thirteen mandatory core fields, in order:
 # id, type, status, domain, scope, title, owner, meeting, meeting_date,
 # source_id, systems_touched, acceptance_criteria, and supersedes.
-# Schema version 2 also requires schema_version, form, project, version,
-# and entities. DS stays Data Source. DES is this extension, not a core type.
+# DS stays Data Source. DES is this extension, not a core type.
+# related_decisions and related_workflows live here, not in the core.
 
 required_extension_fields:
   sub_type:
@@ -40,5 +40,7 @@ optional_extension_fields:
       secondary_color_indicator: boolean
   related_decisions:
     type: array[string]
+    description: DEC unit ids. Unknown ids fail validation.
   related_workflows:
     type: array[string]
+    description: WF unit ids. Unknown ids fail validation.

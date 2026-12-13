@@ -6,6 +6,7 @@
 -- Adds DES to flux.unit_type and to unit_refs type/id checks.
 -- sub_type is required on DES rows and must be one of the six des-pack values.
 -- Other types keep sub_type null.
+-- source_id is an 8 or 12 character sha256 hex. meeting is a free-text title.
 
 -- Append DES to the relabeled v2 enum. Compare as text later in this file so the
 -- new label is not used in the same transaction (PostgreSQL ADD VALUE rule).
@@ -52,6 +53,8 @@ begin
   alter table flux.unit_refs drop constraint if exists unit_refs_type_check;
   alter table flux.unit_refs drop constraint if exists unit_refs_id_type_check;
   alter table flux.unit_refs drop constraint if exists unit_refs_sub_type_check;
+  alter table flux.unit_refs drop constraint if exists unit_refs_source_id_check;
+  alter table flux.unit_refs drop constraint if exists unit_refs_meeting_check;
 
   alter table flux.unit_refs add constraint unit_refs_type_check check (
     unit_type in ('DEC', 'REQ', 'ARC', 'DS', 'BR', 'WF', 'OQ', 'DES')
@@ -59,6 +62,13 @@ begin
   alter table flux.unit_refs add constraint unit_refs_id_type_check check (
     id ~ '^[a-z0-9]+(?:-[a-z0-9]+)*-(DEC|REQ|ARC|DS|BR|WF|OQ|DES)-[0-9]{2}$'
     and id ~ ('-' || unit_type || '-[0-9]{2}$')
+  );
+  alter table flux.unit_refs add constraint unit_refs_source_id_check check (
+    source_id ~ '^[0-9a-f]{8}$'
+    or source_id ~ '^[0-9a-f]{12}$'
+  );
+  alter table flux.unit_refs add constraint unit_refs_meeting_check check (
+    meeting is null or btrim(meeting) <> ''
   );
   alter table flux.unit_refs add constraint unit_refs_sub_type_check check (
     (

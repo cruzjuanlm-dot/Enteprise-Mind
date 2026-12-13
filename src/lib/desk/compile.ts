@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { deniedTerms } from "../denylist";
 import type { DraftUnit, UnitType } from "../domain";
 import { extractDeterministic } from "../extract";
+import { KILNWATCH_SAMPLE_TITLE } from "./sample";
 import { DESK_PROJECT_ID, type CompilationRecord, type DeskProposal, type DeskSnapshot } from "./types";
 
 const ROLE_HINTS: { id: string; pattern: RegExp }[] = [
@@ -20,8 +21,7 @@ const ENTITY_HINTS: { id: string; pattern: RegExp }[] = [
 ];
 
 export function sourceIdFor(text: string): string {
-  const hash = createHash("sha256").update(text).digest("hex").slice(0, 8);
-  return `source.c${hash}`;
+  return createHash("sha256").update(text).digest("hex").slice(0, 8);
 }
 
 export function ownerRole(name: string | null, knownIds: Set<string>): string {
@@ -75,7 +75,7 @@ export function addCompilation(state: DeskSnapshot, text: string, now: string): 
   }
   if (drafts.length === 0) {
     const record: CompilationRecord = {
-      id: `compilation.${sourceId.slice("source.".length)}`,
+      id: `compilation.${sourceId}`,
       sourceId,
       proposalCount: 0,
       createdAt: now,
@@ -88,9 +88,8 @@ export function addCompilation(state: DeskSnapshot, text: string, now: string): 
     };
   }
 
-  const short = sourceId.slice("source.".length);
   const proposals: DeskProposal[] = drafts.map((draft, index) => ({
-    id: `proposal.${short}-${String(index + 1).padStart(2, "0")}`,
+    id: `proposal.${sourceId}-${String(index + 1).padStart(2, "0")}`,
     title: draft.title,
     type: draft.unitType,
     body: draft.body,
@@ -101,12 +100,14 @@ export function addCompilation(state: DeskSnapshot, text: string, now: string): 
     ownerName: draft.ownerName,
     systems: draft.systemsTouched,
     acceptance: draft.acceptancePresence === "known" ? draft.acceptanceCriteria : null,
-    domain: null,
+    domain: "enable",
+    meeting: KILNWATCH_SAMPLE_TITLE,
+    meetingDate: now.slice(0, 10),
     status: "proposed",
     createdAt: now,
   }));
   const record: CompilationRecord = {
-    id: `compilation.${short}`,
+    id: `compilation.${sourceId}`,
     sourceId,
     proposalCount: proposals.length,
     createdAt: now,

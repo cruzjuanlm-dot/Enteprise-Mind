@@ -1,28 +1,25 @@
 ---
-schema_version: 2
 id: hearthline-8a2f5e9c-DES-01
-title: Enforce Non-Destructive Defaults and Density Limits on Booking Review Screen
 type: DES
-sub_type: ui-screen
-form: reference
 status: Proposed
 domain: deliver
 scope: company
-project: project.hearthline
+title: Enforce Non-Destructive Defaults and Density Limits on Booking Review Screen
 owner: person-role.product-designer
-meeting: meeting.booking-ui-specification-review
+meeting: Booking UI specification review
 meeting_date: 2026-12-13
-source_id: source.8a2f5e9c
-version: 1
+source_id: 8a2f5e9c
 systems_touched:
   - system.hearthline-booking-ui
   - system.booking-api
-acceptance_criteria: Overall screen density must not exceed 40 percent, local grouping density must not exceed 62 percent, unavailable actions stay visible and gray, the Enter key never deletes, and color highlights pair with a second indicator.
-entities:
-  - person-role.product-designer
-  - system.hearthline-booking-ui
-  - system.booking-api
-  - project.hearthline
+acceptance_criteria:
+  - Overall screen density must not exceed 40 percent.
+  - Local grouping density must not exceed 62 percent.
+  - Unavailable actions stay visible and gray.
+  - The Enter key never deletes.
+  - Color highlights pair with a second indicator.
+supersedes: null
+sub_type: ui-screen
 design_artifacts:
   - figma://hearthline/booking-review-v2
 target_personas:
@@ -34,7 +31,6 @@ ui_constraints:
   min_whitespace_pct: 50
   non_destructive_default: true
   secondary_color_indicator: true
-supersedes: null
 ---
 
 ### Specification

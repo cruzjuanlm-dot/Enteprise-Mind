@@ -4,12 +4,13 @@ import {
   asDomain,
   asOptionalString,
   asStringList,
-  asStrings,
   DOMAINS,
   DOMAIN_ROUTE,
+  isUnknownToken,
   migrateUnitFrontmatter,
   parseFrontmatter,
   parseUnitId,
+  projectIdFromSlug,
   projectSlug,
   TYPE_CODES,
   type TypeCode,
@@ -24,7 +25,6 @@ export type UnitIndexEntry = {
   scope: UnitScope;
   project: string;
   sourceId: string;
-  version: number;
   status: string;
   owner: string;
   entities: string[];
@@ -35,7 +35,7 @@ export type UnitIndexEntry = {
   meeting: string | null;
   meetingDate: string | null;
   systemsTouched: string[];
-  acceptanceCriteria: string | null;
+  acceptanceCriteria: string[] | "unknown";
 };
 
 export const UNIT_INDEX_LEDGER = "_control/ledgers/unit-index.json";
@@ -107,25 +107,27 @@ function entryFromMarkdown(relative: string, markdown: string): UnitIndexEntry {
   const migrated = migrateUnitFrontmatter(data);
   const id = String(migrated.id);
   const parsed = parseUnitId(id);
+  const systems = isUnknownToken(migrated.systems_touched) ? [] : asStringList(migrated.systems_touched);
   return {
     id,
     title: String(migrated.title),
     type: (parsed?.type ?? migrated.type) as TypeCode,
     scope: migrated.scope as UnitScope,
-    project: String(migrated.project),
+    project: parsed ? projectIdFromSlug(parsed.projectSlug) : String(migrated.project ?? ""),
     sourceId: String(migrated.source_id),
-    version: Number(migrated.version),
     status: String(migrated.status),
     owner: String(migrated.owner),
-    entities: asStrings(migrated.entities, "entities"),
+    entities: systems,
     supersedes: typeof migrated.supersedes === "string" ? migrated.supersedes : null,
     path: relative,
     domain: asDomain(migrated.domain),
     subType: asOptionalString(migrated.sub_type),
     meeting: asOptionalString(migrated.meeting),
     meetingDate: asOptionalString(migrated.meeting_date),
-    systemsTouched: asStringList(migrated.systems_touched),
-    acceptanceCriteria: asOptionalString(migrated.acceptance_criteria),
+    systemsTouched: systems,
+    acceptanceCriteria: isUnknownToken(migrated.acceptance_criteria)
+      ? "unknown"
+      : asStringList(migrated.acceptance_criteria),
   };
 }
 

@@ -1,20 +1,18 @@
 ---
-schema_version: 2
 id: kilnwatch-seed-WF-01
-title: Calibration check procedure
 type: WF
-form: how-to
-scope: project
-project: project.kilnwatch
-source_id: source.seed
-version: 1
 status: Confirmed
+domain: enable
+scope: project
+title: Calibration check procedure
 owner: person-role.calibration-owner
-entities:
-  - workflow.calibration-check
-  - environment.kiln-ledger-bench
-  - person-role.calibration-owner
+meeting: Kilnwatch release standup
+meeting_date: 2026-11-20
+source_id: e37eae4c
+systems_touched:
   - system.kiln-ledger
+acceptance_criteria:
+  - The calibration check runs on the bench before a curve is released.
 supersedes: null
 ---
 

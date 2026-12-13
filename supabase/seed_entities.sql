@@ -162,11 +162,11 @@ insert into flux.entity_relationships (id, relationship_type, from_type, from_id
 on conflict (id) do nothing;
 
 insert into flux.unit_refs (id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path, commit_sha, supersedes) values
-  ('kilnwatch-seed-ARC-01', 'ARC', 'project', 'project.kilnwatch', 'source.seed', 'Kiln Ledger and Studio Portal stay separate', 1, 'Confirmed', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-ARC-01.md', null, null),
-  ('kilnwatch-seed-DS-01', 'DS', 'project', 'project.kilnwatch', 'source.seed', 'Studio firing sheet', 1, 'Confirmed', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DS-01.md', null, null),
-  ('kilnwatch-handoff-BR-01', 'BR', 'project', 'project.kilnwatch', 'source.handoff', 'Bench handoff for the calibration check', 1, 'Confirmed', 'person-role.studio-lead', 'projects/kilnwatch/units/kilnwatch-handoff-BR-01.md', null, null),
-  ('kilnwatch-seed-DEC-01', 'DEC', 'project', 'project.kilnwatch', 'source.seed', 'Firing recordings stay out of the database', 1, 'Confirmed', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DEC-01.md', null, null),
-  ('kilnwatch-seed-WF-01', 'WF', 'project', 'project.kilnwatch', 'source.seed', 'Calibration check procedure', 1, 'Confirmed', 'person-role.calibration-owner', 'projects/kilnwatch/units/kilnwatch-seed-WF-01.md', null, null)
+  ('kilnwatch-seed-ARC-01', 'ARC', 'project', 'project.kilnwatch', 'e37eae4c', 'Kiln Ledger and Studio Portal stay separate', 1, 'Confirmed', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-ARC-01.md', null, null),
+  ('kilnwatch-seed-DS-01', 'DS', 'project', 'project.kilnwatch', 'e37eae4c', 'Studio firing sheet', 1, 'Confirmed', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DS-01.md', null, null),
+  ('kilnwatch-handoff-BR-01', 'BR', 'project', 'project.kilnwatch', '249215fe', 'Bench handoff for the calibration check', 1, 'Confirmed', 'person-role.studio-lead', 'projects/kilnwatch/units/kilnwatch-handoff-BR-01.md', null, null),
+  ('kilnwatch-seed-DEC-01', 'DEC', 'project', 'project.kilnwatch', 'e37eae4c', 'Firing recordings stay out of the database', 1, 'Confirmed', 'person-role.catalog-editor', 'projects/kilnwatch/units/kilnwatch-seed-DEC-01.md', null, null),
+  ('kilnwatch-seed-WF-01', 'WF', 'project', 'project.kilnwatch', 'e37eae4c', 'Calibration check procedure', 1, 'Confirmed', 'person-role.calibration-owner', 'projects/kilnwatch/units/kilnwatch-seed-WF-01.md', null, null)
 on conflict (id) do nothing;
 
 insert into flux.unit_ref_entities (unit_id, entity_id) values

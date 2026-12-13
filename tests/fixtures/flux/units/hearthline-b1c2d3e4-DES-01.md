@@ -1,27 +1,20 @@
 ---
-schema_version: 2
 id: hearthline-b1c2d3e4-DES-01
-title: Keep the kiln mark on market and acquire surfaces
 type: DES
-sub_type: brand-asset
-form: reference
 status: Proposed
 domain: enable
 scope: company
-project: project.hearthline
+title: Keep the kiln mark on market and acquire surfaces
 owner: person-role.product-designer
-meeting: meeting.brand-surface-review
+meeting: Brand surface review
 meeting_date: 2026-12-13
-source_id: source.b1c2d3e4
-version: 1
+source_id: b1c2d3e4
 systems_touched:
   - system.hearthline-booking-ui
-acceptance_criteria: The kiln mark appears only on market and acquire surfaces.
-entities:
-  - person-role.product-designer
-  - system.hearthline-booking-ui
-  - project.hearthline
+acceptance_criteria:
+  - The kiln mark appears only on market and acquire surfaces.
 supersedes: null
+sub_type: brand-asset
 ---
 
 ### Specification

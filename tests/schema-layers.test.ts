@@ -20,13 +20,31 @@ const entityIds = new Set([
 test("the core schema stays the seven types and the compatibility path points at it", () => {
   const core = JSON.parse(fs.readFileSync(path.join(root, CORE_SCHEMA_PATH), "utf8")) as {
     description: string;
-    properties: { type: { enum: string[] }; status: { enum: string[] } };
+    properties: Record<string, unknown> & { type: { enum: string[] }; status: { enum: string[] } };
     required: string[];
   };
   assert.deepEqual(core.properties.type.enum, ["DEC", "REQ", "ARC", "DS", "BR", "WF", "OQ"]);
   assert.equal(core.properties.type.enum.includes("DES"), false);
   assert.deepEqual(core.properties.status.enum, ["Confirmed", "Proposed", "Rejected", "Superseded", "Unresolved"]);
-  assert.equal(core.required.includes("source_id"), true);
+  assert.deepEqual(core.required, [
+    "id",
+    "type",
+    "status",
+    "domain",
+    "scope",
+    "title",
+    "owner",
+    "meeting",
+    "meeting_date",
+    "source_id",
+    "systems_touched",
+    "acceptance_criteria",
+    "supersedes",
+  ]);
+  assert.equal("form" in core.properties, false);
+  assert.equal("dependencies" in core.properties, false);
+  assert.equal("due" in core.properties, false);
+  assert.equal("approval" in core.properties, false);
   assert.match(core.description, /DS is Data Source/);
 
   const shim = JSON.parse(fs.readFileSync(path.join(root, "ontology/schemas/unit.schema.json"), "utf8")) as { $ref: string };
@@ -69,7 +87,9 @@ test("an unknown sub_type and a missing ui contract fail closed", () => {
   });
   assert.ok(unknown.some((issue) => issue.message.includes("unknown sub_type poster")));
 
-  const bare = pass.replace(/ui_constraints:[\s\S]*?secondary_color_indicator: true\n/, "").replace(/acceptance_criteria: .+\n/, "acceptance_criteria: unknown\n");
+  const bare = pass
+    .replace(/ui_constraints:[\s\S]*?secondary_color_indicator: true\n/, "")
+    .replace(/acceptance_criteria:\n(?: {2}- .+\n)+/, "acceptance_criteria: unknown\n");
   const missing = validateLayeredUnits({
     repoRoot: root,
     fluxPath: flux,
@@ -216,4 +236,22 @@ test("unknown packs, status changes, dropped fields, and an open override flag h
     fs.rmSync(dropSchema, { force: true });
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a dangling supersedes id fails closed and related refs stay on the DES pack", () => {
+  const pass = fs.readFileSync(passFile, "utf8");
+  const dangling = validateLayeredUnits({
+    repoRoot: root,
+    fluxPath: flux,
+    files: [{ file: "hearthline-8a2f5e9c-DES-01.md", markdown: pass.replace("supersedes: null", "supersedes: hearthline-8a2f5e9c-DEC-01") }],
+    entityIds,
+  });
+  assert.ok(dangling.some((issue) => issue.message.includes("supersedes unknown unit hearthline-8a2f5e9c-DEC-01")));
+
+  const des = fs.readFileSync(path.join(root, "ontology/schemas/extensions/des.schema.yaml"), "utf8");
+  assert.match(des, /related_decisions:/);
+  assert.match(des, /related_workflows:/);
+  const core = fs.readFileSync(path.join(root, CORE_SCHEMA_PATH), "utf8");
+  assert.equal(core.includes("related_decisions"), false);
+  assert.equal(core.includes("related_workflows"), false);
 });

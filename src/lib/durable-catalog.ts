@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { stringify } from "yaml";
-import { defaultForm, type TypeCode, type UnitDomain, type UnitForm, type UnitScope, type UnitStatus } from "./frontmatter";
+import { CORE_REQUIRED_FIELDS, type TypeCode, type UnitDomain, type UnitScope, type UnitStatus } from "./frontmatter";
 import { parseFrontmatter } from "./frontmatter";
 import { currentLedgerName, ledgerTextWithSource } from "./knowledge-checks";
 import { githubToken } from "./recall/config";
@@ -92,73 +92,49 @@ export function renderKnowledgeUnit(input: {
   projectId: string;
   sourceId: string;
   owner: string;
-  entities: string[];
   body: string;
   status?: UnitStatus;
-  version?: number;
-  domain?: UnitDomain | null;
-  form?: UnitForm | null;
-  acceptanceCriteria?: string | null;
+  domain: UnitDomain;
+  meeting: string;
+  meetingDate: string;
+  acceptanceCriteria?: string[] | "unknown";
   supersedes?: string | null;
-  dependencies?: string[] | "unknown";
   systemsTouched?: string[] | "unknown";
-  due?: string | null;
-  approval?: string | null;
   subType?: string | null;
+  relatedDecisions?: string[];
+  relatedWorkflows?: string[];
+  designArtifacts?: string[];
+  targetPersonas?: string[];
+  uiConstraints?: Record<string, unknown>;
 }): string {
   const frontmatter: Record<string, unknown> = {
-    schema_version: 2,
     id: input.id,
-    title: input.title,
     type: input.type,
-    form: input.form ?? defaultForm(input.type),
-    scope: input.scope,
-    project: input.projectId,
-    source_id: input.sourceId,
-    version: input.version ?? 1,
     status: input.status ?? "Proposed",
+    domain: input.domain,
+    scope: input.scope,
+    title: input.title,
     owner: input.owner,
-    entities: input.entities,
+    meeting: input.meeting,
+    meeting_date: input.meetingDate,
+    source_id: input.sourceId,
+    systems_touched: input.systemsTouched ?? "unknown",
+    acceptance_criteria: input.acceptanceCriteria ?? "unknown",
     supersedes: input.supersedes ?? null,
   };
   if (input.subType) frontmatter.sub_type = input.subType;
-  if (input.scope === "company" && input.domain) frontmatter.domain = input.domain;
-  if (input.type === "DEC" || input.type === "REQ") {
-    frontmatter.dependencies = input.dependencies ?? "unknown";
-    frontmatter.systems_touched = input.systemsTouched ?? "unknown";
-    frontmatter.acceptance_criteria = input.acceptanceCriteria ?? "unknown";
-    frontmatter.due = input.due ?? "unknown";
-    frontmatter.approval = input.approval ?? "unknown";
-  } else if (input.acceptanceCriteria) {
-    frontmatter.acceptance_criteria = input.acceptanceCriteria;
-  }
+  if (input.designArtifacts) frontmatter.design_artifacts = input.designArtifacts;
+  if (input.targetPersonas) frontmatter.target_personas = input.targetPersonas;
+  if (input.uiConstraints) frontmatter.ui_constraints = input.uiConstraints;
+  if (input.relatedDecisions) frontmatter.related_decisions = input.relatedDecisions;
+  if (input.relatedWorkflows) frontmatter.related_workflows = input.relatedWorkflows;
   const front = stringify(frontmatter, { lineWidth: 0 }).trimEnd();
   return `---\n${front}\n---\n\n${input.body.trim()}\n`;
 }
 
 const FRONT_KEYS = [
-  "schema_version",
-  "id",
-  "title",
-  "type",
-  "form",
-  "scope",
-  "project",
-  "source_id",
-  "version",
-  "status",
-  "owner",
-  "entities",
-  "supersedes",
-  "domain",
+  ...CORE_REQUIRED_FIELDS,
   "sub_type",
-  "meeting",
-  "meeting_date",
-  "systems_touched",
-  "acceptance_criteria",
-  "dependencies",
-  "due",
-  "approval",
   "design_artifacts",
   "target_personas",
   "ui_constraints",

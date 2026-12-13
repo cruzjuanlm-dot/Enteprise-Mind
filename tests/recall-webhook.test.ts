@@ -28,7 +28,7 @@ test("transcript.done extracts two actions and one decision without keeping the 
     calendarEventId: null,
     decisionId: null,
     meetingUrl: null,
-    startsAt: null,
+    startsAt: "2026-11-20T15:00:00+00",
   });
   await store.createBot({
     id: "bot.local",
@@ -93,7 +93,7 @@ test("transcript.done extracts two actions and one decision without keeping the 
   assert.match(conversation, /type: OQ/);
   assert.match(decision, /## Decision/);
   assert.match(decision, /type: DEC/);
-  assert.match(snapshot.artifacts[0]?.conversationUnitPath ?? "", /^projects\/kilnwatch\/units\/kilnwatch-mtg[0-9a-f]{8}-OQ-01\.md$/);
+  assert.match(snapshot.artifacts[0]?.conversationUnitPath ?? "", /^projects\/kilnwatch\/units\/kilnwatch-[0-9a-f]{8}-OQ-01\.md$/);
   assert.match(triage, /unlabeled discarded/);
   assert.deepEqual(validateRepository(catalog), []);
 
@@ -179,7 +179,7 @@ test("a GitHub token opens a draft pull request", async () => {
     calendarEventId: null,
     decisionId: null,
     meetingUrl: null,
-    startsAt: null,
+    startsAt: "2026-11-20T15:00:00+00",
   });
   await store.createBot({
     id: "bot.local",

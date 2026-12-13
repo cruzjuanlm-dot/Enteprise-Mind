@@ -16,48 +16,51 @@ test("a company unit needs a domain and a requirement needs acceptance", () => {
   fs.writeFileSync(
     file,
     `---
-id: kilnwatch-seed-DEC-099
-title: Company note
+id: kilnwatch-seed-DEC-99
 type: DEC
+status: Confirmed
 scope: company
-project: project.kilnwatch
-source_id: source.seed
-version: 1
-status: accepted
+title: Company note
 owner: person-role.catalog-editor
-entities: []
+meeting: Kilnwatch release standup
+meeting_date: 2026-11-20
+source_id: e37eae4c
+systems_touched:
+  - system.studio-portal
+acceptance_criteria:
+  - A studio can see its own firing curve without a stored recording.
 supersedes: null
 ---
 
 A company note without a route.
 `,
   );
-  const issues = validateUnitFile(file, { schema, entityIds: new Set(["person-role.catalog-editor"]) });
-  assert.ok(issues.some((issue) => issue.message === "scope company requires domain."));
+  const issues = validateUnitFile(file, { schema, entityIds: new Set(["person-role.catalog-editor", "system.studio-portal"]) });
+  assert.ok(issues.some((issue) => /domain/i.test(issue.message)));
 
   fs.writeFileSync(
     file,
     `---
-schema_version: 2
 id: kilnwatch-seed-REQ-99
-title: A requirement
 type: REQ
-form: reference
-scope: project
-project: project.kilnwatch
-source_id: source.seed
-version: 1
 status: Proposed
+domain: enable
+scope: project
+title: A requirement
 owner: person-role.catalog-editor
-entities: []
+meeting: Kilnwatch release standup
+meeting_date: 2026-11-20
+source_id: e37eae4c
+systems_touched:
+  - system.studio-portal
 supersedes: null
 ---
 
 Missing acceptance.
 `,
   );
-  const requirement = validateUnitFile(file, { schema, entityIds: new Set(["person-role.catalog-editor"]) });
-  assert.ok(requirement.some((issue) => issue.message === "REQ requires acceptance_criteria."));
+  const requirement = validateUnitFile(file, { schema, entityIds: new Set(["person-role.catalog-editor", "system.studio-portal"]) });
+  assert.ok(requirement.some((issue) => /acceptance_criteria/i.test(issue.message)));
 });
 
 test("speaker turns and caption files count as a transcript", () => {

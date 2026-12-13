@@ -44,8 +44,9 @@ export function approveProposal(
   if (!saved.ok) return saved;
   const proposal = saved.value;
   const linked = entitiesFor(proposal, knownEntityIds);
-  const unitId = nextUnitId(existingIds, proposal.projectId, proposal.sourceId.slice("source.".length), proposal.type);
+  const unitId = nextUnitId(existingIds, proposal.projectId, proposal.sourceId, proposal.type);
   const slug = projectSlug(proposal.projectId);
+  const systems = linked.entities.filter((entityId) => entityId.startsWith("system."));
   const unit: DeskUnit = {
     id: unitId,
     title: proposal.title,
@@ -63,8 +64,10 @@ export function approveProposal(
     excerpt: proposal.excerpt,
     origin: "session",
     domain: proposal.domain,
+    meeting: proposal.meeting,
+    meetingDate: proposal.meetingDate,
     acceptanceCriteria: proposal.acceptance,
-    systemsTouched: proposal.systems,
+    systemsTouched: systems,
     createdAt: now,
   };
   return {
@@ -84,9 +87,9 @@ export function reviseUnit(state: DeskSnapshot, id: string, patch: ProposalPatch
   const title = clean(patch.title ?? current.title, 200);
   const body = clean(patch.body ?? current.body, 4000);
   const scope = patch.scope === undefined ? current.scope : asScope(patch.scope);
-  const domain = patch.domain === undefined ? current.domain : patch.domain === "" ? null : asDomain(patch.domain);
+  const domain = patch.domain === undefined ? current.domain : asDomain(patch.domain);
   const acceptance = patch.acceptance === undefined ? current.acceptanceCriteria : clean(patch.acceptance, 1000) || null;
-  if (!title || !body || !scope || domain === undefined) return { ok: false, reason: "invalid", state };
+  if (!title || !body || !scope || !domain) return { ok: false, reason: "invalid", state };
   if (!scopeAllows(scope, domain, current.type, acceptance)) return { ok: false, reason: "invalid", state };
   if (deniedTerms(`${title}\n${body}`).length > 0) return { ok: false, reason: "denied", state };
   const next: DeskUnit = {
@@ -143,9 +146,9 @@ function applyPatch(current: DeskProposal, patch: ProposalPatch): DeskProposal |
   const body = patch.body === undefined ? current.body : clean(patch.body, 4000);
   const type = patch.type === undefined ? current.type : asType(patch.type);
   const scope = patch.scope === undefined ? current.scope : asScope(patch.scope);
-  const domain = patch.domain === undefined ? current.domain : patch.domain === "" ? null : asDomain(patch.domain);
+  const domain = patch.domain === undefined ? current.domain : asDomain(patch.domain) ?? current.domain;
   const acceptance = patch.acceptance === undefined ? current.acceptance : clean(patch.acceptance, 1000) || null;
-  if (!title || !body || !type || !scope || domain === undefined) return null;
+  if (!title || !body || !type || !scope || !domain) return null;
   if (!scopeAllows(scope, domain, type, acceptance)) return null;
   return { ...current, title, body, type, scope, domain, acceptance };
 }
@@ -156,7 +159,7 @@ function scopeAllows(
   type: TypeCode,
   acceptance: string | null,
 ): boolean {
-  if (scope === "company" && !domain) return false;
+  if (!domain) return false;
   if (type === "REQ" && !acceptance) return false;
   return true;
 }

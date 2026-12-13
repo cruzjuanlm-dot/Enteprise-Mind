@@ -66,7 +66,7 @@ test("compile, edit, approve, reject, and promote a Kilnwatch transcript", () =>
   const approved = approveProposal(edited.state, decision.id, {}, gitIds(), entityIds(), now);
   assert.equal(approved.ok, true);
   if (!approved.ok) return;
-  assert.match(approved.value.id, /^kilnwatch-c[a-f0-9]{8}-DEC-01$/);
+  assert.match(approved.value.id, /^kilnwatch-[a-f0-9]{8}-DEC-01$/);
   assert.equal(approved.value.scope, "project");
   assert.equal(approved.value.status, "accepted");
   assert.ok(approved.value.entities.includes("project.kilnwatch"));

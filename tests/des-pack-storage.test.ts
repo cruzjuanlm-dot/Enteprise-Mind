@@ -40,7 +40,7 @@ const UNIT_REF_COLUMNS = `id, unit_type, scope, project_id, source_id, title, ve
 
 function unitRefValues(id: string, subType: string | null): string {
   const sub = subType === null ? "null" : `'${subType}'`;
-  return `'${id}', 'DES', 'project', 'project.kilnwatch', 'source.8a2f5e9c', 'Booking review', 1, 'Proposed', 'person-role.product-designer', 'tests/fixtures/flux/units/${id}.md', null, null, ${sub}`;
+  return `'${id}', 'DES', 'project', 'project.kilnwatch', '8a2f5e9c', 'Booking review', 1, 'Proposed', 'person-role.product-designer', 'tests/fixtures/flux/units/${id}.md', null, null, ${sub}`;
 }
 
 test("the des-pack storage migration is a file and is not executed against a host", () => {

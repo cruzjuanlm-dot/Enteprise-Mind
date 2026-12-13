@@ -13,6 +13,10 @@ const zeroRetentionSql = fs.readFileSync(
   path.join(root, "supabase/migrations/20261213120000_v2_schema_private_transcripts.sql"),
   "utf8",
 );
+const desPackSql = fs.readFileSync(
+  path.join(root, "supabase/migrations/20261213130000_des_pack_storage.sql"),
+  "utf8",
+);
 
 test("meeting seed stores one standup, two action items, and one decision", { timeout: 120_000 }, async () => {
   const db = new PGlite();
@@ -20,6 +24,7 @@ test("meeting seed stores one standup, two action items, and one decision", { ti
   await db.exec(meetingsSql);
   await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261126120000_unit_refs_projection.sql"), "utf8"));
   await db.exec(zeroRetentionSql);
+  await db.exec(desPackSql);
   await db.exec(seedEntities);
   await db.exec(seedMeetings);
 

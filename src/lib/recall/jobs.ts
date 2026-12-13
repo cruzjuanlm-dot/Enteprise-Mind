@@ -122,6 +122,7 @@ async function ingestTranscript(event: RecallEvent, deps: RecallDeps): Promise<v
     env: deps.env,
     fetch: deps.fetch,
     meetingTitle: meeting.title,
+    meetingDate: meeting.startsAt,
     hash,
     segmentCount: segments.length,
     projectId: meeting.projectId,
@@ -193,7 +194,7 @@ async function ingestTranscript(event: RecallEvent, deps: RecallDeps): Promise<v
       });
     }
   }
-  const sourceId = `source.mtg${hash.slice(0, 8)}`;
+  const sourceId = hash.slice(0, 8);
   await deps.store.saveUnitRef({
     id: published.conversationId,
     unitType: unresolved.length > 0 ? "OQ" : "BR",

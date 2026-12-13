@@ -2,7 +2,17 @@ import Ajv, { type AnySchemaObject, type ErrorObject, type ValidateFunction } fr
 import fs from "node:fs";
 import path from "node:path";
 import { parse } from "yaml";
-import { migrateUnitFrontmatter, parseFrontmatter } from "./frontmatter";
+import {
+  CORE_REQUIRED_FIELDS,
+  coreFieldOrderError,
+  isUnknownToken,
+  migrateUnitFrontmatter,
+  parseFrontmatter,
+  REMOVED_CORE_FIELDS,
+  SOURCE_ID_PATTERN,
+  statusAllowsUnknown,
+} from "./frontmatter";
+import { ID_PREFIX } from "./ontology";
 
 export const CORE_SCHEMA_PATH = "ontology/schemas/core/unit.schema.json";
 export const CORE_SCHEMA_POINTER = "ontology/schemas/core/unit.schema.yaml";
@@ -130,8 +140,14 @@ export function validateLayeredUnits(input: {
       issues.push({ file: entry.file, message: error instanceof Error ? error.message : "Invalid frontmatter." });
       continue;
     }
-    issues.push(...validateOneUnit(entry.file, data, layers, input.entityIds, input.knownUnitIds));
     parsed.push({ file: entry.file, data });
+  }
+  const unitIds = new Set(input.knownUnitIds ?? []);
+  for (const unit of parsed) {
+    if (typeof unit.data.id === "string") unitIds.add(unit.data.id);
+  }
+  for (const unit of parsed) {
+    issues.push(...validateOneUnit(unit.file, unit.data, layers, input.entityIds, unitIds));
   }
   if (layers.enforceSequenceContiguity) {
     issues.push(...sequenceIssues(parsed, layers.mountedTypes));
@@ -157,6 +173,11 @@ function validateOneUnit(
   if (!validator(data)) {
     for (const error of validator.errors ?? []) issues.push({ file, message: formatAjv(error) });
   }
+  const orderError = coreFieldOrderError(data);
+  if (orderError) issues.push({ file, message: orderError });
+  issues.push(...unknownFieldIssues(file, data));
+  issues.push(...resolveEntityFields(file, data, layers.requireEntityResolution, entityIds));
+  issues.push(...supersedesIssues(file, data, knownUnitIds));
   const id = typeof data.id === "string" ? data.id : "";
   const base = path.posix.basename(file);
   if (id && base.endsWith(".md") && base !== `${id}.md`) {
@@ -186,35 +207,87 @@ function validateOneUnit(
       message: `sub_type ${subType} requires ui_constraints or testable acceptance_criteria.`,
     });
   }
-  if (layers.requireEntityResolution) {
-    if (typeof data.owner === "string" && !entityIds.has(data.owner)) {
+  issues.push(...relatedRefIssues(file, data, knownUnitIds));
+  return issues;
+}
+
+function unknownFieldIssues(file: string, data: Record<string, unknown>): LayerIssue[] {
+  if (statusAllowsUnknown(data.status)) return [];
+  const issues: LayerIssue[] = [];
+  if (isUnknownToken(data.owner)) {
+    issues.push({ file, message: "owner may be unknown only when status is Proposed or Unresolved." });
+  }
+  if (isUnknownToken(data.systems_touched)) {
+    issues.push({ file, message: "systems_touched may be unknown only when status is Proposed or Unresolved." });
+  }
+  if (isUnknownToken(data.acceptance_criteria)) {
+    issues.push({ file, message: "acceptance_criteria may be unknown only when status is Proposed or Unresolved." });
+  }
+  return issues;
+}
+
+function resolveEntityFields(
+  file: string,
+  data: Record<string, unknown>,
+  requireResolution: boolean,
+  entityIds: Set<string>,
+): LayerIssue[] {
+  const issues: LayerIssue[] = [];
+  if (typeof data.owner === "string" && !isUnknownToken(data.owner)) {
+    if (!ontologyEntityId(data.owner)) {
+      issues.push({ file, message: `Owner ${data.owner} does not resolve against ontology/entities/.` });
+    } else if (requireResolution && !entityIds.has(data.owner)) {
       issues.push({ file, message: `Unknown owner ${data.owner}.` });
     }
-    if (Array.isArray(data.entities)) {
-      for (const entityId of data.entities) {
-        if (typeof entityId !== "string" || !entityIds.has(entityId)) {
-          issues.push({ file, message: `Unknown entity id ${String(entityId)}.` });
-        }
-      }
-    }
-    if (Array.isArray(data.systems_touched)) {
-      for (const systemId of data.systems_touched) {
-        if (typeof systemId !== "string" || !entityIds.has(systemId)) {
-          issues.push({ file, message: `Unknown system ${String(systemId)}.` });
-        }
-      }
-    }
   }
-  for (const field of ["related_decisions", "related_workflows"] as const) {
-    const refs = data[field];
-    if (!Array.isArray(refs)) continue;
-    for (const ref of refs) {
-      if (typeof ref !== "string" || (knownUnitIds && !knownUnitIds.has(ref))) {
-        issues.push({ file, message: `${field} unknown unit ${String(ref)}.` });
+  if (Array.isArray(data.systems_touched)) {
+    for (const systemId of data.systems_touched) {
+      if (typeof systemId !== "string" || !ontologyEntityId(systemId)) {
+        issues.push({ file, message: `systems_touched ${String(systemId)} does not resolve against ontology/entities/.` });
+      } else if (requireResolution && !entityIds.has(systemId)) {
+        issues.push({ file, message: `Unknown system ${systemId}.` });
       }
     }
   }
   return issues;
+}
+
+function supersedesIssues(file: string, data: Record<string, unknown>, knownUnitIds?: Set<string>): LayerIssue[] {
+  const supersedes = data.supersedes;
+  if (typeof supersedes !== "string") return [];
+  if (supersedes === data.id) return [{ file, message: "A unit cannot supersede itself." }];
+  const known = knownUnitIds ?? new Set<string>();
+  if (!known.has(supersedes)) return [{ file, message: `supersedes unknown unit ${supersedes}.` }];
+  return [];
+}
+
+function relatedRefIssues(file: string, data: Record<string, unknown>, knownUnitIds?: Set<string>): LayerIssue[] {
+  const issues: LayerIssue[] = [];
+  const decisions = data.related_decisions;
+  if (Array.isArray(decisions)) {
+    for (const ref of decisions) {
+      if (typeof ref !== "string" || !/-(DEC)-[0-9]{2}$/.test(ref)) {
+        issues.push({ file, message: `related_decisions must be DEC unit ids, not ${String(ref)}.` });
+      } else if (knownUnitIds && !knownUnitIds.has(ref)) {
+        issues.push({ file, message: `related_decisions unknown unit ${ref}.` });
+      }
+    }
+  }
+  const workflows = data.related_workflows;
+  if (Array.isArray(workflows)) {
+    for (const ref of workflows) {
+      if (typeof ref !== "string" || !/-(WF)-[0-9]{2}$/.test(ref)) {
+        issues.push({ file, message: `related_workflows must be WF unit ids, not ${String(ref)}.` });
+      } else if (knownUnitIds && !knownUnitIds.has(ref)) {
+        issues.push({ file, message: `related_workflows unknown unit ${ref}.` });
+      }
+    }
+  }
+  return issues;
+}
+
+function ontologyEntityId(id: string): boolean {
+  return Object.values(ID_PREFIX).some((prefix) => new RegExp(`^${prefix}\\.[a-z0-9]+(?:-[a-z0-9]+)*$`).test(id));
 }
 
 function hasUiContract(data: Record<string, unknown>): boolean {
@@ -237,7 +310,8 @@ function sequenceIssues(
     const id = typeof unit.data.id === "string" ? unit.data.id : "";
     const parsed = parseLayeredId(id, mountedTypes);
     if (!parsed || parsed.seq.length !== 2) continue;
-    const key = `${parsed.projectSlug}-${parsed.sourceShort}-${parsed.type}`;
+    const sourceId = typeof unit.data.source_id === "string" ? unit.data.source_id : parsed.sourceShort;
+    const key = `${parsed.projectSlug}-${sourceId}-${parsed.type}`;
     const group = sequences.get(key) ?? [];
     group.push({ file: unit.file, seq: Number(parsed.seq) });
     sequences.set(key, group);
@@ -547,14 +621,34 @@ function widenSupersedes(property: unknown, typeCode: string): void {
 
 function assertCoreContract(schema: AnySchemaObject): void {
   const file = CORE_SCHEMA_PATH;
+  const required = requiredFields(schema);
+  if (required.length !== CORE_REQUIRED_FIELDS.length || required.some((field, index) => field !== CORE_REQUIRED_FIELDS[index])) {
+    throw new SchemaLoadError(
+      file,
+      `Core schema must require exactly ${CORE_REQUIRED_FIELDS.join(", ")} in that order. Validation halted.`,
+    );
+  }
+  const properties = isRecord(schema.properties) ? schema.properties : {};
+  for (const field of REMOVED_CORE_FIELDS) {
+    if (field in properties) {
+      throw new SchemaLoadError(file, `Core schema cannot include removed field ${field}. Validation halted.`);
+    }
+  }
   if (!sameStrings(typeEnum(schema), [...CORE_TYPES])) {
     throw new SchemaLoadError(file, "Core type codes must stay DEC, REQ, ARC, DS, BR, WF, and OQ. Validation halted.");
   }
   if (!sameStrings(statusEnum(schema), [...CORE_STATUSES])) {
     throw new SchemaLoadError(file, "Core status values must stay the locked five. Validation halted.");
   }
-  if (!requiredFields(schema).includes("source_id")) {
+  if (!required.includes("source_id")) {
     throw new SchemaLoadError(file, "Core schema must require source_id. Validation halted.");
+  }
+  const sourceId = isRecord(properties.source_id) ? properties.source_id : {};
+  if (typeof sourceId.pattern !== "string" || !sourceId.pattern.includes("{8}") || !sourceId.pattern.includes("{12}")) {
+    throw new SchemaLoadError(file, "Core source_id must be an 8 or 12 character sha256 hex. Validation halted.");
+  }
+  if (!SOURCE_ID_PATTERN.test("8a2f5e9c") || !SOURCE_ID_PATTERN.test("8a2f5e9c8a2f")) {
+    throw new SchemaLoadError(file, "Core source_id must be an 8 or 12 character sha256 hex. Validation halted.");
   }
   const description = typeof schema.description === "string" ? schema.description : "";
   if (!description.includes("DS is Data Source")) {

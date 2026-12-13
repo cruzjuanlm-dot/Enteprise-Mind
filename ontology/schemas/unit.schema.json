@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://enterprise-mind.local/ontology/schemas/unit.schema.json",
-  "$comment": "Compatibility path. The locked schema version 2 contract lives in core/unit.schema.json.",
+  "$comment": "Compatibility path. The locked thirteen-field core contract lives in core/unit.schema.json.",
   "$ref": "https://enterprise-mind.local/ontology/schemas/core/unit.schema.json"
 }

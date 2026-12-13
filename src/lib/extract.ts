@@ -84,12 +84,17 @@ export function renderExtractedDesignUnit(input: {
   projectId: string;
   sourceId: string;
   owner: string;
-  entities: string[];
   body: string;
+  meeting: string;
+  meetingDate: string;
+  domain: UnitDomain;
+  systemsTouched?: string[] | "unknown";
+  acceptanceCriteria?: string[] | "unknown";
   subType?: string | null;
   requestedStatus?: unknown;
   scope?: "project" | "company";
-  domain?: UnitDomain | null;
+  relatedDecisions?: string[];
+  relatedWorkflows?: string[];
 }): string {
   return renderKnowledgeUnit({
     id: input.id,
@@ -99,11 +104,16 @@ export function renderExtractedDesignUnit(input: {
     projectId: input.projectId,
     sourceId: input.sourceId,
     owner: input.owner,
-    entities: input.entities,
     body: input.body,
     status: sealExtractedStatus("DES", input.requestedStatus),
     subType: input.subType ?? null,
-    domain: input.domain ?? null,
+    domain: input.domain,
+    meeting: input.meeting,
+    meetingDate: input.meetingDate,
+    systemsTouched: input.systemsTouched ?? "unknown",
+    acceptanceCriteria: input.acceptanceCriteria ?? "unknown",
+    relatedDecisions: input.relatedDecisions,
+    relatedWorkflows: input.relatedWorkflows,
   });
 }
 
