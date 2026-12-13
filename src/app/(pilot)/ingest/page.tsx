@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PendingForm } from "@/components/pending-form";
 import { canIngest } from "@/lib/authz";
+import { llmEnabled } from "@/lib/llm";
 import { errorText } from "@/lib/present";
 import { SAMPLE_TITLE, SAMPLE_TRANSCRIPT } from "@/lib/sample";
 import { getContext } from "@/lib/session";
@@ -26,7 +27,7 @@ export default async function IngestPage({ searchParams }: { searchParams: Promi
     ? await Promise.all([repo.listProjects(actor), repo.listDepartments(actor)])
     : [[], []];
   const notice = errorText(params.error);
-  const modelConfigured = Boolean(process.env.EXTRACTION_MODEL_API_KEY?.trim());
+  const modelOn = llmEnabled();
 
   return (
     <main className="page">
@@ -35,9 +36,9 @@ export default async function IngestPage({ searchParams }: { searchParams: Promi
           <h1>Submit a transcript</h1>
           <p className="lede">
             This form posts to the ingest API. The original text is stored, then a job extracts proposals.{" "}
-            {modelConfigured
-              ? "A model key is set on the server, so extraction will call that model."
-              : "No model key is set, so extraction uses the deterministic reader. Unstated fields stay unknown."}{" "}
+            {modelOn
+              ? "The model is on. Qwedia mode calls Vercel AI Gateway."
+              : "The model is off, so extraction uses the deterministic reader. Unstated fields stay unknown."}{" "}
             {mode === "memory" ? "This session stores records in the local demo process." : "Records are stored for this company."}
           </p>
         </div>

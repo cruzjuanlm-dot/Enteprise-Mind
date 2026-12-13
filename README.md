@@ -10,7 +10,7 @@ This is the first build from the draft v0.2 PRD. It does not include the connect
 - Keeps every row tenant-scoped. Projects belong to one department. A transcript can be unassigned, filed on a project, marked cross-functional, or filed as non-project.
 - Requires an authenticated user for application data. Row level security is enabled on the core tables. Reviewers accept or reject proposed units. Members see accepted units for projects they belong to, not proposed ones and not other projects.
 - Accepts transcripts through `POST /api/ingest`. The route stores the raw transcript privately (the database row and the private `transcript-payloads` bucket) and a sha256 of that text, then enqueues extraction. Each proposed unit keeps the transcript id.
-- Runs extraction after the response. `LLM_ENABLED` defaults to off. While it is off, a deterministic extractor reads labeled blocks and leaves missing owners, dependencies, systems, acceptance criteria, due dates, and approval requirements as unknown.
+- Runs extraction after the response. `LLM_ENABLED` defaults to off. While it is off, a deterministic extractor reads labeled blocks and leaves missing owners, dependencies, systems, acceptance criteria, due dates, and approval requirements as unknown. When it is on, `qwedia` mode calls Vercel AI Gateway. The default model is `openai/gpt-4.1-mini` unless `QWEDIA_MODEL` is set. On Vercel that call uses the runtime OIDC token. `flux` mode still posts to the customer endpoint.
 - Shows a review queue, job status, and minimal department and project pages.
 
 ## Local development
@@ -42,10 +42,11 @@ Copy `.env.example` and set values only in a local untracked env file or in the 
 | `NEXT_PUBLIC_SUPABASE_URL` | For Supabase mode |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | For Supabase mode |
 | `SUPABASE_SERVICE_ROLE_KEY` | For Supabase mode, backend jobs only |
-| `EXTRACTION_MODEL_API_KEY` | Optional. Unused while `LLM_ENABLED` is off. No key is committed |
-| `EXTRACTION_MODEL` | Optional model name when a model is enabled |
+| `EXTRACTION_MODEL_API_KEY` | Optional. Used only by `flux` mode when `LLM_ENABLED` is on. No key is committed |
+| `EXTRACTION_MODEL` | Optional model name for the customer `flux` endpoint |
 | `FLUX_MODEL_MODE` | Optional `qwedia` (default) or `flux` |
-| `QWEDIA_MODEL_BASE_URL` | Base URL for the hosted model. Used only when `LLM_ENABLED` is on and the mode is `qwedia` |
+| `QWEDIA_MODEL` | Optional `provider/model` for Qwedia through Vercel AI Gateway. Unset uses `openai/gpt-4.1-mini` |
+| `AI_GATEWAY_API_KEY` | Optional local placeholder. On Vercel, leave it unset so the runtime `VERCEL_OIDC_TOKEN` authenticates AI Gateway |
 | `FLUX_MODEL_BASE_URL` | Base URL for a customer model. Used only when `LLM_ENABLED` is on and the mode is `flux` |
 | `KNOWLEDGE_REPO` | Optional `owner/name`. When set, unit reads use the GitHub API. Unset reads the local working tree |
 | `ENTERPRISE_MIND_DATA_MODE` | Optional `memory` or `supabase` |
@@ -61,7 +62,7 @@ Copy `.env.example` and set values only in a local untracked env file or in the 
 | `FLUX_ADMIN_SECRET` | Required for `/admin`. Missing secret fails closed |
 | `GITHUB_TOKEN` or `FLUX_GITHUB_TOKEN` | Optional. Opens a draft pull request for meeting notes and for desk approvals. On a read-only host this is how an approved unit is saved |
 | `GITHUB_REPOSITORY` | Optional `owner/name`. Used with the token above. A GitHub `origin` remote is the fallback |
-| `LLM_ENABLED` | Optional. Unset, empty, or `false` keeps the model off. `true` allows ingest extraction through the model adapter. Meeting extraction still refuses a model |
+| `LLM_ENABLED` | Optional. Unset, empty, or `false` keeps the model off. `true` allows ingest extraction through the model adapter. Qwedia mode then calls Vercel AI Gateway. Meeting extraction still refuses a model |
 | `FLUX_KNOWLEDGE_UNIT_INSTRUCTIONS` | Optional. Replaces the Flux Knowledge Custodian spec for extraction. Unset uses `src/lib/knowledge/instructions.ts` |
 
 The service role bypasses row level security. Application pages and review actions use the signed-in user session. The meeting bot uses the service role only when Supabase mode is on, and only on the server, because meeting tables are select-only for anonymous and signed-in users. Do not expose the service role key to the browser. A missing required variable fails closed.

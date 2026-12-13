@@ -1,7 +1,9 @@
+import { createGateway, generateText, Output } from "ai";
+import { z } from "zod";
 import type { DraftUnit, FieldPresence, UnitType } from "./domain";
 import { UNIT_TYPES } from "./domain";
 import { describeKnowledgeUnitInstructions } from "./knowledge/instructions";
-import { llmEnabled, modelMode } from "./llm";
+import { llmEnabled, modelMode, qwediaCredential, qwediaModel } from "./llm";
 
 const HEADER =
   /^(?:([^:\n]{1,80}):\s+)?(design decision|pending task|open question|business rule|data source|decision|task|action|requirement|architecture|rule|workflow|procedure|risk|question|term|glossary)\s*:\s*(.+)$/i;
@@ -100,18 +102,80 @@ export function sanitizeDraft(input: Partial<DraftUnit> | null | undefined): Dra
   };
 }
 
+const presenceTextSchema = z.object({
+  presence: z.enum(["known", "unknown"]),
+  value: z.string().optional(),
+});
+const presenceListSchema = z.object({
+  presence: z.enum(["known", "unknown"]),
+  value: z.array(z.string()).optional(),
+});
+const presenceBooleanSchema = z.object({
+  presence: z.enum(["known", "unknown"]),
+  value: z.boolean().optional(),
+});
+
+const extractionOutput = z.object({
+  units: z.array(
+    z.object({
+      unitType: z.enum(["DEC", "REQ", "ARC", "BR", "WF", "DS", "OQ"]),
+      title: z.string(),
+      body: z.string(),
+      sourceExcerpt: z.string(),
+      owner: presenceTextSchema,
+      dependencies: presenceListSchema,
+      systems: presenceListSchema,
+      acceptanceCriteria: presenceTextSchema,
+      dueDate: presenceTextSchema,
+      approvalRequired: presenceBooleanSchema,
+    }),
+  ),
+});
+
 export async function extractUnits(
   text: string,
   env: NodeJS.ProcessEnv = process.env,
   fetchImpl: typeof fetch = fetch,
 ): Promise<DraftUnit[]> {
   if (!llmEnabled(env)) return extractDeterministic(text);
+  if (modelMode(env) === "qwedia") return extractWithGateway(text, env, fetchImpl);
   const key = env.EXTRACTION_MODEL_API_KEY?.trim() ?? "";
-  const mode = modelMode(env);
-  const base = (mode === "flux" ? env.FLUX_MODEL_BASE_URL : env.QWEDIA_MODEL_BASE_URL)?.trim() ?? "";
+  const base = env.FLUX_MODEL_BASE_URL?.trim() ?? "";
   if (!key || !base) throw new Error("model_misconfigured");
-  const model = env.EXTRACTION_MODEL?.trim() || mode;
+  const model = env.EXTRACTION_MODEL?.trim() || "flux";
   return extractWithModel(text, { key, base, model, fetchImpl });
+}
+
+async function extractWithGateway(
+  text: string,
+  env: NodeJS.ProcessEnv,
+  fetchImpl: typeof fetch,
+): Promise<DraftUnit[]> {
+  const credential = qwediaCredential(env);
+  if (!credential) throw new Error("model_misconfigured");
+  const apiKey = env.AI_GATEWAY_API_KEY?.trim() ?? "";
+  const gateway = createGateway({
+    // A non-empty API key is sent as the bearer. An empty string skips the
+    // env key and lets the SDK use VERCEL_OIDC_TOKEN (or the request header on Vercel).
+    apiKey: credential === "api-key" ? apiKey : "",
+    fetch: fetchImpl,
+  });
+  try {
+    const { output } = await generateText({
+      model: gateway(qwediaModel(env)),
+      temperature: 0,
+      maxRetries: 0,
+      output: Output.object({ schema: extractionOutput, name: "units" }),
+      system: extractionModelSystemPrompt(env),
+      prompt: text.slice(0, 100_000),
+      abortSignal: AbortSignal.timeout(30_000),
+    });
+    if (!output) throw new Error("model_request_failed");
+    return readModelUnits(output).slice(0, MAX_UNITS);
+  } catch (error) {
+    if (error instanceof Error && error.message === "model_request_failed") throw error;
+    throw new Error("model_request_failed");
+  }
 }
 
 async function extractWithModel(
