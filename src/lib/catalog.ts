@@ -3,7 +3,7 @@ import path from "node:path";
 import { createAdapters } from "./adapters/config";
 import { asStrings, parseFrontmatter } from "./frontmatter";
 import { loadSeedEntities } from "./ontology";
-import { readUnitIndex, type UnitIndexEntry } from "./unit-index";
+import { collectUnits, type UnitIndexEntry } from "./unit-index";
 
 export type CompEntry = {
   id: string;
@@ -16,20 +16,28 @@ export type CompEntry = {
   body: string;
 };
 
-export function listUnits(): UnitIndexEntry[] {
-  return readUnitIndex(process.cwd());
+export async function listUnits(): Promise<UnitIndexEntry[]> {
+  const root = await createAdapters().repo.workingTree();
+  return collectUnits(root);
 }
 
 export async function readUnit(entry: UnitIndexEntry): Promise<{ entry: UnitIndexEntry; body: string }> {
   if (entry.path.includes("..") || !entry.path.startsWith("projects/") || !entry.path.endsWith(".md")) {
     throw new Error("Unit path escapes the projects directory.");
   }
-  const markdown = await createAdapters().repo.readText(entry.path);
+  const root = await createAdapters().repo.workingTree();
+  const projectsRoot = path.resolve(root, "projects");
+  const absolute = path.resolve(root, entry.path);
+  if (absolute !== projectsRoot && !absolute.startsWith(`${projectsRoot}${path.sep}`)) {
+    throw new Error("Unit path escapes the projects directory.");
+  }
+  const markdown = fs.readFileSync(absolute, "utf8");
   return { entry, body: parseFrontmatter(markdown).body.trim() };
 }
 
-export function listComps(): CompEntry[] {
-  const directory = path.join(process.cwd(), "comps");
+export async function listComps(): Promise<CompEntry[]> {
+  const root = await createAdapters().repo.workingTree();
+  const directory = path.join(root, "comps");
   if (!fs.existsSync(directory)) return [];
   const comps: CompEntry[] = [];
   for (const id of fs.readdirSync(directory)) {

@@ -3,7 +3,7 @@ import { entityNames, listComps, listUnits, readUnit } from "@/lib/catalog";
 import { TYPE_LABEL } from "@/lib/frontmatter";
 import { SAMPLE_ITEMS } from "@/lib/hearthline-fixtures";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Catalog · Flux",
@@ -12,7 +12,7 @@ export const metadata = {
 
 export default async function CatalogPage() {
   const names = entityNames();
-  const units = listUnits();
+  const units = await listUnits();
   const governed: CatalogRow[] = await Promise.all(units.map(async (unit) => {
     const body = (await readUnit(unit)).body.split("\n").find((line) => line.trim() && !line.startsWith("#")) ?? unit.title;
     return {
@@ -42,7 +42,7 @@ export default async function CatalogPage() {
     sample: true,
     href: null,
   }));
-  const comps = listComps();
+  const comps = await listComps();
 
   return (
     <main>

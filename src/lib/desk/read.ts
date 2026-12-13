@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { createAdapters } from "../adapters/config";
 import { parseFrontmatter, TYPE_LABEL, projectSlug, type TypeCode, type UnitDomain, type UnitScope } from "../frontmatter";
 import { collectUnits, type UnitIndexEntry } from "../unit-index";
 import type { DeskSnapshot, DeskUnit } from "./types";
@@ -86,6 +87,11 @@ export function readAreaText(root: string, area: CoreArea): string {
   const file = path.join(root, area.file);
   if (!fs.existsSync(file)) return "";
   return fs.readFileSync(file, "utf8").replace(/^#\s+.*\n+/, "").trim();
+}
+
+export async function loadVisibleUnits(state: DeskSnapshot): Promise<{ root: string; units: VisibleUnit[] }> {
+  const root = await createAdapters().repo.workingTree();
+  return { root, units: visibleUnits(root, state) };
 }
 
 export function visibleUnits(root: string, state: DeskSnapshot): VisibleUnit[] {

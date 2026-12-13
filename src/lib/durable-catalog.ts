@@ -5,6 +5,7 @@ import { stringify } from "yaml";
 import { CORE_REQUIRED_FIELDS, type TypeCode, type UnitDomain, type UnitScope, type UnitStatus } from "./frontmatter";
 import { parseFrontmatter } from "./frontmatter";
 import { currentLedgerName, ledgerTextWithSource } from "./knowledge-checks";
+import { isKnowledgePath, knowledgeRepo, KnowledgeRepoUnsetError } from "./knowledge-repo";
 import { githubToken } from "./recall/config";
 import { RecallError } from "./recall/errors";
 import { nextTriageText, TRIAGE_HEADER, type TriageClaim } from "./triage";
@@ -260,21 +261,37 @@ export async function commitKnowledgeFiles(input: {
   body: string;
   updateExisting?: boolean;
   writes?: DurableWrites;
+  appRoot?: string;
 }): Promise<DurableResult> {
+  const named = knowledgeRepo(input.env);
+  if (input.env.VERCEL_ENV === "production" && !named) throw new KnowledgeRepoUnsetError();
   const writes = input.writes ?? nodeWrites;
   const localOnly = new Set(input.localOnly ?? []);
-  let writable = filesystemWritable(input.root, writes);
+  const diskFiles = named && isAppCheckout(input.root)
+    ? new Map([...input.files].filter(([relative]) => !isKnowledgePath(relative)))
+    : input.files;
+  let writable = diskFiles.size > 0 && filesystemWritable(input.root, writes);
   if (writable) {
     try {
-      writeAll(input.root, input.files, writes);
+      writeAll(input.root, diskFiles, writes);
     } catch (error) {
       if (!isReadOnlyError(error)) throw error;
       writable = false;
     }
   }
+  if (named && input.appRoot && path.resolve(input.appRoot) !== path.resolve(input.root)) {
+    const extras = new Map([...input.files].filter(([relative]) => !isKnowledgePath(relative)));
+    if (extras.size > 0 && filesystemWritable(input.appRoot, writes)) {
+      try {
+        writeAll(input.appRoot, extras, writes);
+      } catch (error) {
+        if (!isReadOnlyError(error)) throw error;
+      }
+    }
+  }
 
   const token = githubToken(input.env);
-  const repository = token ? repositorySlug(input.env, input.root) : "";
+  const repository = named || (token ? repositorySlug(input.env, input.root) : "");
   if (!writable && !token) {
     return { mode: "read_only", saved: false, pullRequestUrl: null, note: READ_ONLY_NOTE };
   }
@@ -288,12 +305,22 @@ export async function commitKnowledgeFiles(input: {
     return { mode: "working_tree", saved: true, pullRequestUrl: null, note: NO_REPOSITORY_NOTE };
   }
 
-  const pullFiles = new Map([...input.files].filter(([relative]) => !localOnly.has(relative)));
+  const pullFiles = new Map(
+    [...input.files].filter(([relative]) => !localOnly.has(relative) && (!named || isKnowledgePath(relative))),
+  );
+  if (pullFiles.size === 0) {
+    return {
+      mode: writable ? "working_tree" : "read_only",
+      saved: writable,
+      pullRequestUrl: null,
+      note: writable ? "No knowledge files were included in a pull request." : READ_ONLY_NOTE,
+    };
+  }
   const url = await openDraftPullRequest({
     fetch: input.fetch,
     token,
     repository,
-    base: input.env.GITHUB_BASE_REF?.trim() || "main",
+    base: named ? "main" : input.env.GITHUB_BASE_REF?.trim() || "main",
     branch: input.branch,
     title: input.title,
     body: input.body,
@@ -301,6 +328,10 @@ export async function commitKnowledgeFiles(input: {
     updateExisting: input.updateExisting === true,
   });
   return { mode: "pull_request", saved: true, pullRequestUrl: url, note: "Opened a draft pull request." };
+}
+
+function isAppCheckout(root: string): boolean {
+  return fs.existsSync(path.join(root, "package.json")) && fs.existsSync(path.join(root, "src/app"));
 }
 
 function filesystemWritable(root: string, writes: DurableWrites): boolean {

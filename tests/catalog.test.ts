@@ -8,6 +8,7 @@ import { loadEntities } from "../src/lib/entity-read";
 import { loadDeclarations, loadSeedEntities, loadSeedRelationships } from "../src/lib/ontology";
 import { collectUnits } from "../src/lib/unit-index";
 import { validateRepository, validateUnitFile } from "../src/lib/validate-content";
+import { copyCatalog } from "./fixtures/copy-catalog";
 
 const root = path.resolve(import.meta.dirname, "..");
 
@@ -85,10 +86,14 @@ Clean body.
   assert.ok(schemaIssues.some((issue) => issue.message.includes("status")));
 });
 
-test("the Hearthline catalog validates and keeps the migrated sample units", () => {
-  const issues = validateRepository(root);
-  assert.deepEqual(issues, []);
-  const units = collectUnits(root);
+test("the app repository validates schemas without governed content", () => {
+  assert.deepEqual(validateRepository(root), []);
+});
+
+test("the fixture catalog validates and keeps the migrated sample units", () => {
+  const catalog = copyCatalog("flux-catalog-test-");
+  assert.deepEqual(validateRepository(catalog), []);
+  const units = collectUnits(catalog);
   assert.deepEqual(
     units.map((unit) => [unit.id, unit.type, unit.scope, unit.project]),
     [
@@ -151,14 +156,15 @@ test("entities fall back to seed JSON when Supabase is unset or unreadable", asy
   assert.match(failed.note ?? "", /paused/);
 });
 
-test("catalog pages are static and do not read the session", () => {
+test("catalog pages read on each request and do not read the session", () => {
   const unitPage = fs.readFileSync(
     path.join(root, "src/app/(catalog)/catalog/[id]/page.tsx"),
     "utf8",
   );
   const catalogPage = fs.readFileSync(path.join(root, "src/app/(catalog)/catalog/page.tsx"), "utf8");
-  assert.match(unitPage, /force-static/);
-  assert.match(catalogPage, /force-static/);
+  assert.match(unitPage, /force-dynamic/);
+  assert.match(catalogPage, /force-dynamic/);
+  assert.match(unitPage, /await listUnits\(\)/);
   assert.doesNotMatch(unitPage, /getContext|cookies\(/);
   assert.doesNotMatch(catalogPage, /getContext|cookies\(/);
 });

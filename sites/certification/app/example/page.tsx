@@ -38,8 +38,8 @@ export default function ExamplePage() {
       <section id="tree" className="stack-tight" aria-labelledby="tree-title">
         <h2 id="tree-title">Repository tree</h2>
         <p className="note">
-          `_control/`, `ontology/`, `core/value-flow`, `core/enable`, `core/govern`, `projects/`,
-          and `comps/`. The marked file is the unit below.
+          Governed files (`_control/`, `core/`, `projects/`, `comps/`) live in the private knowledge repository.
+          Schemas stay in `ontology/` in the app. The marked file is the unit below.
         </p>
         <div className="panel">
           <RepoTree nodes={exampleTree} />

@@ -69,8 +69,13 @@ const DENYLIST_ROOTS = [
 
 type Edge = { type: string; from: string; to: string };
 
-export function validateRepository(root: string): Issue[] {
+export function validateRepository(
+  root: string,
+  options: { contentRoot?: string; requireContent?: boolean } = {},
+): Issue[] {
   const issues: Issue[] = [];
+  const contentRoot = options.contentRoot ?? root;
+  const checkContent = fs.existsSync(path.join(contentRoot, "projects")) || options.requireContent === true;
   const ajv = new Ajv({ allErrors: true, strict: false });
   const layers = loadSchemaLayers(root);
   const compSchema = readJson(root, "ontology/schemas/comp.schema.json", issues);
@@ -171,13 +176,13 @@ export function validateRepository(root: string): Issue[] {
   const unitIds = new Set<string>();
   const parsedUnits: { file: string; data: Record<string, unknown> }[] = [];
   const indexEntries: UnitIndexEntry[] = [];
-  const unitFiles = walkUnits(root, issues);
+  const unitFiles = checkContent ? walkUnits(contentRoot, issues) : [];
   for (const file of unitFiles) {
-    const markdown = fs.readFileSync(path.join(root, file), "utf8");
+    const markdown = fs.readFileSync(path.join(contentRoot, file), "utf8");
     if (frontmatterCount(markdown) !== 1) {
       issues.push({ file, message: "A file must contain one unit." });
     }
-    const data = readUnitData(root, file, validateUnit, layers, issues);
+    const data = readUnitData(contentRoot, file, validateUnit, layers, issues);
     if (!data) continue;
     const id = typeof data.id === "string" ? data.id : "";
     const parsedId = id ? parseUnitId(id) : null;
@@ -287,8 +292,8 @@ export function validateRepository(root: string): Issue[] {
     }
   }
 
-  for (const file of walkComps(root, issues)) {
-    const absolute = path.join(root, file);
+  for (const file of checkContent ? walkComps(contentRoot, issues) : []) {
+    const absolute = path.join(contentRoot, file);
     let data: Record<string, unknown> | null = null;
     try {
       data = parseFrontmatter(fs.readFileSync(absolute, "utf8")).data;
@@ -322,9 +327,11 @@ export function validateRepository(root: string): Issue[] {
     }
   }
 
-  const triagePath = path.join(root, "_control/triage.md");
-  if (fs.existsSync(triagePath) && containsTranscript(fs.readFileSync(triagePath, "utf8"))) {
-    issues.push({ file: "_control/triage.md", message: "Transcript text is not kept in the repository." });
+  if (checkContent) {
+    const triagePath = path.join(contentRoot, "_control/triage.md");
+    if (fs.existsSync(triagePath) && containsTranscript(fs.readFileSync(triagePath, "utf8"))) {
+      issues.push({ file: "_control/triage.md", message: "Transcript text is not kept in the repository." });
+    }
   }
 
   const sequenceItems = parsedUnits.flatMap((unit) => {
@@ -338,15 +345,17 @@ export function validateRepository(root: string): Issue[] {
     issues.push({ file: "projects", message });
   }
   const sourceIds = parsedUnits.flatMap((unit) => (typeof unit.data.source_id === "string" ? [unit.data.source_id] : []));
-  for (const message of ledgerMismatchMessages(sourceIds, readLedgerText(root))) {
-    issues.push({ file: "_control/ledgers", message });
+  if (checkContent) {
+    for (const message of ledgerMismatchMessages(sourceIds, readLedgerText(contentRoot))) {
+      issues.push({ file: "_control/ledgers", message });
+    }
+    for (const issue of appendOnlyWorkingTree(contentRoot)) issues.push(issue);
+    assertRoutingIndex(contentRoot, indexEntries, issues);
   }
-  for (const issue of appendOnlyWorkingTree(root)) issues.push(issue);
 
   assertSeedSql(root, entityIds, relationshipIds, unitIds, issues);
   assertMigration(root, issues);
-  assertRoutingIndex(root, indexEntries, issues);
-  scanDenylist(root, issues);
+  scanDenylist(root, contentRoot, issues);
   return issues.sort((left, right) => left.file.localeCompare(right.file) || left.message.localeCompare(right.message));
 }
 
@@ -480,8 +489,10 @@ function frontmatterCount(markdown: string): number {
   return markdown.match(/^---\r?\n[\s\S]*?\r?\n---/gm)?.length ?? 0;
 }
 
-function scanDenylist(root: string, issues: Issue[]) {
+function scanDenylist(schemaRoot: string, contentRoot: string, issues: Issue[]) {
+  const contentNames = new Set(["projects", "comps", "core", "_control", "INDEX.md"]);
   for (const relative of DENYLIST_ROOTS) {
+    const root = contentNames.has(relative) ? contentRoot : schemaRoot;
     const absolute = path.join(root, relative);
     if (!fs.existsSync(absolute)) continue;
     const stat = fs.statSync(absolute);

@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import type { DurableWrites } from "../src/lib/durable-catalog";
@@ -13,8 +12,8 @@ import { emptyDesk } from "../src/lib/desk/types";
 import { loadSeedEntities } from "../src/lib/ontology";
 import { collectUnits } from "../src/lib/unit-index";
 import { validateRepository } from "../src/lib/validate-content";
+import { copyCatalog } from "./fixtures/copy-catalog";
 
-const root = path.resolve(import.meta.dirname, "..");
 const now = "2026-11-26T12:00:00.000Z";
 const MARKER = "unlabeled-chatter-must-not-be-stored-4419";
 const spoken = `${KILNWATCH_SAMPLE}\n${MARKER} was spoken and must not be stored.`;
@@ -310,17 +309,3 @@ function githubFetch(urls: string[], pulls: { draft?: boolean }[], blobs: string
   };
 }
 
-function copyCatalog(): string {
-  const dest = fs.mkdtempSync(path.join(os.tmpdir(), "flux-desk-"));
-  for (const relative of ["ontology", "projects", "comps", "_control"]) {
-    fs.cpSync(path.join(root, relative), path.join(dest, relative), { recursive: true });
-  }
-  fs.copyFileSync(path.join(root, "INDEX.md"), path.join(dest, "INDEX.md"));
-  fs.mkdirSync(path.join(dest, "supabase/migrations"), { recursive: true });
-  fs.copyFileSync(path.join(root, "supabase/seed_entities.sql"), path.join(dest, "supabase/seed_entities.sql"));
-  fs.copyFileSync(
-    path.join(root, "supabase/migrations/20261123120000_entities.sql"),
-    path.join(dest, "supabase/migrations/20261123120000_entities.sql"),
-  );
-  return dest;
-}

@@ -14,6 +14,7 @@ export interface ModelAdapter {
 
 export type KnowledgeCommit = {
   root: string;
+  appRoot?: string;
   env: NodeJS.ProcessEnv;
   fetch: typeof fetch;
   files: Map<string, string>;
@@ -32,6 +33,8 @@ export type KnowledgeCommit = {
 export interface RepoAdapter {
   commitKnowledgeFiles(input: KnowledgeCommit): Promise<DurableResult>;
   readText(relativePath: string): Promise<string>;
+  workingTree(): Promise<string>;
+  commitRunState(input: { expectedVersion: number; body: string }): Promise<DurableResult>;
 }
 
 export interface DatabaseAdapter {

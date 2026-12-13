@@ -18,7 +18,7 @@ npm run dev
 
 The dev server listens on port 3210. `npm run lint`, `npm run typecheck`, and `npm run build` are the checks to keep green.
 
-Courses and tiers are joined from `content/courses.json` and `content/tiers.json`. Verify reads `content/credentials.json`. The standard is the Markdown in `content/standard/`. If the Kilnwatch decision unit changes in `projects/kilnwatch/units/kilnwatch-seed-DEC-01.md`, copy it to `content/example/` and re-run the tests. The page states that repository path. The vendored copy is what the build renders, so this project still builds when Vercel uses `sites/certification` as the root directory.
+Courses and tiers are joined from `content/courses.json` and `content/tiers.json`. Verify reads `content/credentials.json`. The standard is the Markdown in `content/standard/`. The Kilnwatch decision unit lives in the private knowledge repository at `projects/kilnwatch/units/kilnwatch-seed-DEC-01.md`. A copy is kept at `tests/fixtures/knowledge/` so this site can check that `content/example/` still matches it. The vendored copy is what the build renders, so this project still builds when Vercel uses `sites/certification` as the root directory.
 
 ## Deploy
 

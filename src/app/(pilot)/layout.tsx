@@ -21,6 +21,7 @@ export default async function PilotLayout({ children }: Readonly<{ children: Rea
       : null;
 
   const proposed = deskSnapshot().proposals.filter((proposal) => proposal.status === "proposed").length;
+  const units = await listUnits();
   return (
     <AppFrame
       showNav
@@ -28,7 +29,7 @@ export default async function PilotLayout({ children }: Readonly<{ children: Rea
       scope={scope}
       note={note}
       envLabel={mode === "memory" ? "flux_db · Git" : "supabase · Git"}
-      counts={{ "/catalog": listUnits().length, "/review": proposed, "/meetings": captureQueue().length }}
+      counts={{ "/catalog": units.length, "/review": proposed, "/meetings": captureQueue().length }}
     >
       <Suspense fallback={<LoadingRecords />}>
         <PendingNavigation>{children}</PendingNavigation>

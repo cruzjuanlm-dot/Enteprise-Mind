@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { StatusChip } from "@/components/status-chip";
-import { searchUnits, visibleUnits } from "@/lib/desk/read";
+import { loadVisibleUnits, searchUnits } from "@/lib/desk/read";
 import { deskSnapshot } from "@/lib/desk/store";
 import { TYPE_CODES, TYPE_LABEL } from "@/lib/frontmatter";
 import { loadSeedEntities } from "@/lib/ontology";
@@ -12,7 +12,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const query = params.q?.trim() ?? "";
   const type = TYPE_CODES.find((code) => code === params.type) ?? null;
   const names = new Map(loadSeedEntities().map((entity) => [entity.id, entity.name]));
-  const matches = (query ? searchUnits(visibleUnits(process.cwd(), deskSnapshot()), query, names) : []).filter(
+  const loaded = await loadVisibleUnits(deskSnapshot());
+  const matches = (query ? searchUnits(loaded.units, query, names) : []).filter(
     (unit) => !type || unit.type === type,
   );
 

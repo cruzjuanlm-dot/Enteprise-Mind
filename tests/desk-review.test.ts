@@ -12,6 +12,7 @@ import { loadSeedEntities } from "../src/lib/ontology";
 import { collectUnits } from "../src/lib/unit-index";
 
 const root = path.resolve(import.meta.dirname, "..");
+const knowledge = path.join(root, "tests/fixtures/knowledge");
 const now = "2026-11-26T12:00:00.000Z";
 
 function entityIds(): Set<string> {
@@ -19,7 +20,7 @@ function entityIds(): Set<string> {
 }
 
 function gitIds(): string[] {
-  return collectUnits(root).map((unit) => unit.id);
+  return collectUnits(knowledge).map((unit) => unit.id);
 }
 
 test("labeled blocks map onto the seven type codes", () => {
@@ -85,7 +86,7 @@ test("compile, edit, approve, reject, and promote a Kilnwatch transcript", () =>
   assert.equal(promoted.value.scope, "company");
   assert.equal(promoted.value.domain, "govern");
 
-  const visible = visibleUnits(root, promoted.state);
+  const visible = visibleUnits(knowledge, promoted.state);
   const accepted = visible.find((unit) => unit.id === approved.value.id);
   assert.ok(accepted);
   assert.equal(accepted?.scope, "company");
@@ -129,7 +130,7 @@ test("company scope on a git unit is a tag and the path stays put", () => {
   const id = "kilnwatch-seed-DEC-01";
   const promoted = promoteUnit(emptyDesk(), id, new Set(gitIds()), "govern");
   assert.equal(promoted.ok, true);
-  const visible = visibleUnits(root, promoted.state);
+  const visible = visibleUnits(knowledge, promoted.state);
   const unit = visible.find((item) => item.id === id);
   assert.equal(unit?.scope, "company");
   assert.equal(unit?.domain, "govern");

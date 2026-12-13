@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createAdapters } from "../adapters/config";
+import { prepareWriteRoot } from "../knowledge-checkout";
 import {
   readStaged,
   renderKnowledgeUnit,
@@ -61,6 +62,8 @@ export async function publishMeetingUnits(input: {
   decisions: MeetingNote[];
   unresolved: UnresolvedClaim[];
 }): Promise<PublishResult> {
+  const appRoot = input.root;
+  input = { ...input, root: await prepareWriteRoot({ env: input.env, fetch: input.fetch, appRoot }) };
   const files = new Map<string, string>();
   const suffix = input.hash.slice(0, 8);
   const actions = input.actions.map((note) => catalogNote(input.root, files, "action_item", note, input.projectId));
@@ -195,6 +198,7 @@ export async function publishMeetingUnits(input: {
 
   const committed = await createAdapters({ env: input.env, root: input.root, fetch: input.fetch }).repo.commitKnowledgeFiles({
     root: input.root,
+    appRoot,
     env: input.env,
     fetch: input.fetch,
     files,

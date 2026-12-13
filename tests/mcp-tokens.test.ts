@@ -8,6 +8,7 @@ import { MemoryTokenStore, seededSubscribers } from "../src/lib/tokens/memory-st
 import { FIXTURE_PEPPER } from "./fixtures/hearthline-tokens";
 
 const root = path.resolve(import.meta.dirname, "..");
+const knowledge = path.join(root, "tests/fixtures/knowledge");
 const NOW = Date.parse("2026-11-24T12:00:00.000Z");
 
 test("MCP lists tools, reads a unit, and checks send_meeting_bot scope", async () => {
@@ -131,7 +132,7 @@ function rpc(
       env: env(),
       store,
       now: () => NOW,
-      root,
+      root: knowledge,
       fetch: fetchImpl,
       recallStore: recall,
       recall: {

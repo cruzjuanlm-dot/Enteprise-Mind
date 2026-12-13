@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PendingForm } from "@/components/pending-form";
 import { RichText } from "@/components/rich-text";
-import { provenanceFor, unitById, visibleUnits, type VisibleUnit } from "@/lib/desk/read";
+import { loadVisibleUnits, provenanceFor, unitById, type VisibleUnit } from "@/lib/desk/read";
 import { deskNotice } from "@/lib/desk/settings";
 import { deskSnapshot } from "@/lib/desk/store";
 import { DOMAINS, TYPE_LABEL } from "@/lib/frontmatter";
@@ -19,7 +19,7 @@ export default async function UnitRecordPage({
 }) {
   const { id } = await params;
   const query = await searchParams;
-  const units = visibleUnits(process.cwd(), deskSnapshot());
+  const { units } = await loadVisibleUnits(deskSnapshot());
   const unit = unitById(units, id);
   if (!unit) notFound();
   const names = new Map(loadSeedEntities().map((entity) => [entity.id, entity.name]));

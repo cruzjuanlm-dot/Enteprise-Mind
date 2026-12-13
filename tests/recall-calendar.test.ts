@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { connectRecallCalendar } from "../src/lib/recall/connect-calendar";
@@ -12,6 +11,7 @@ import { processRecallEvent } from "../src/lib/recall/jobs";
 import { signRecallBody } from "../src/lib/recall/signature";
 import { MemoryRecallStore } from "../src/lib/recall/store";
 import { handleRecallWebhook } from "../src/lib/recall/webhook";
+import { copyCatalog } from "./fixtures/copy-catalog";
 
 const root = path.resolve(import.meta.dirname, "..");
 const NOW = Date.parse("2026-12-11T12:00:00Z");
@@ -500,17 +500,3 @@ function googleEnv(): NodeJS.ProcessEnv {
   };
 }
 
-function copyCatalog(): string {
-  const dest = fs.mkdtempSync(path.join(os.tmpdir(), "flux-calendar-"));
-  for (const relative of ["ontology", "projects", "comps", "_control"]) {
-    fs.cpSync(path.join(root, relative), path.join(dest, relative), { recursive: true });
-  }
-  fs.copyFileSync(path.join(root, "INDEX.md"), path.join(dest, "INDEX.md"));
-  fs.mkdirSync(path.join(dest, "supabase/migrations"), { recursive: true });
-  fs.copyFileSync(path.join(root, "supabase/seed_entities.sql"), path.join(dest, "supabase/seed_entities.sql"));
-  fs.copyFileSync(
-    path.join(root, "supabase/migrations/20261123120000_entities.sql"),
-    path.join(dest, "supabase/migrations/20261123120000_entities.sql"),
-  );
-  return dest;
-}

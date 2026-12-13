@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { cookies } from "next/headers";
+import { createAdapters } from "@/lib/adapters/config";
 import { ADMIN_COOKIE } from "@/lib/admin/gate";
 import { buildAdminView, SEEDED_ADMIN_BOTS, type AdminBotRow } from "@/lib/admin/view";
 import { deskSettings } from "@/lib/desk/settings";
@@ -73,6 +74,7 @@ export default async function AdminPage({
     );
   }
 
+  const notes = await controlNotes();
   return (
     <main className="stack">
       <header className="page-heading">
@@ -87,7 +89,7 @@ export default async function AdminPage({
           </button>
         </form>
       </header>
-      <ControlNotes />
+      <ControlNotes change={notes.change} triage={notes.triage} />
       <Section title="Workspaces">
         <WorkspaceList rows={view.workspaces} />
       </Section>
@@ -413,6 +415,7 @@ function shortDate(value: string): string {
 async function DemoAdmin() {
   const people = seededSubscribers();
   const tokens = await demoTokenRows();
+  const notes = await controlNotes();
   return (
     <main>
       <header className="page-heading">
@@ -423,7 +426,7 @@ async function DemoAdmin() {
           </p>
         </div>
       </header>
-      <ControlNotes />
+      <ControlNotes change={notes.change} triage={notes.triage} />
       <Section title="Settings">
         <SettingsList />
       </Section>
@@ -457,9 +460,7 @@ async function DemoAdmin() {
   );
 }
 
-function ControlNotes() {
-  const change = readControl("_control/change-logs/change-log-2026.md");
-  const triage = readControl("_control/triage.md");
+function ControlNotes({ change, triage }: { change: string; triage: string }) {
   return (
     <div className="split-panels">
       <section className="panel">
@@ -488,8 +489,19 @@ function ControlNotes() {
   );
 }
 
-function readControl(relative: string): string {
-  const absolute = path.join(process.cwd(), relative);
+async function controlNotes(): Promise<{ change: string; triage: string }> {
+  const root = await createAdapters().repo.workingTree();
+  return {
+    change: readControl(root, "_control/change-logs/change-log-2026.md"),
+    triage: readControl(root, "_control/triage.md"),
+  };
+}
+
+function readControl(root: string, relative: string): string {
+  if (relative.split("/").some((part) => part === "..")) return "No note is filed.";
+  const absolute = path.resolve(root, relative);
+  const base = path.resolve(root);
+  if (absolute !== base && !absolute.startsWith(`${base}${path.sep}`)) return "No note is filed.";
   if (!fs.existsSync(absolute)) return "No note is filed.";
   return fs.readFileSync(absolute, "utf8").trim();
 }
