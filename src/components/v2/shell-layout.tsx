@@ -5,7 +5,7 @@ import { captureQueue } from "@/lib/hearthline-fixtures";
 import { roleLabel } from "@/lib/present";
 import { getContext } from "@/lib/session";
 import { selectWaitingOnYou } from "@/lib/v2/waiting-on-you";
-import { resolveWorkspaceMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
+import { displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
 import { AppShell } from "./app-shell";
 
 export async function V2ShellLayout({
@@ -20,7 +20,7 @@ export async function V2ShellLayout({
   noteOverride?: string | null;
 }) {
   const jar = await cookies();
-  const workspaceMode = resolveWorkspaceMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
+  const workspaceMode = displayMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
   const { actor, mode, repo } = await getContext();
   const membership = actor?.memberships[0];
   const tenant = membership ? await repo.getTenant(membership.tenantId) : null;
