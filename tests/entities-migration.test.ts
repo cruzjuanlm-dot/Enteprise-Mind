@@ -348,5 +348,31 @@ test("v2 migration remaps hosted-shaped unit_refs and keeps a null-owner public 
   );
   assert.equal(objectPolicies.rows[0]?.count, 0);
 
+  await db.exec(desPackSql);
+  await db.exec(desPackSql);
+
+  const afterDes = await db.query<{ id: string; source_id: string; sub_type: string | null }>(
+    "select id, source_id, sub_type from flux.unit_refs order by id",
+  );
+  assert.deepEqual(
+    afterDes.rows.map((row) => row.source_id),
+    ["249215fe", "e37eae4c", "e37eae4c", "e37eae4c", "e37eae4c"],
+  );
+  assert.equal(afterDes.rows.every((row) => row.sub_type === null), true);
+
+  await db.exec(`
+    insert into flux.unit_refs (
+      id, unit_type, scope, project_id, source_id, title, version, status, owner, unit_path, sub_type
+    ) values (
+      'hearthline-8a2f5e9c-DES-01', 'DES', 'project', 'project.kilnwatch', '8a2f5e9c',
+      'Booking review', 1, 'Proposed', 'person-role.catalog-editor',
+      'tests/fixtures/flux/units/hearthline-8a2f5e9c-DES-01.md', 'ui-screen'
+    )
+  `);
+  const desRow = await db.query<{ sub_type: string }>(
+    "select sub_type from flux.unit_refs where id = 'hearthline-8a2f5e9c-DES-01'",
+  );
+  assert.equal(desRow.rows[0]?.sub_type, "ui-screen");
+
   await db.close();
 });

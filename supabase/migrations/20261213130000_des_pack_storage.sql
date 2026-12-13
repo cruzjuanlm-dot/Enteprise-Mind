@@ -7,6 +7,10 @@
 -- sub_type is required on DES rows and must be one of the six des-pack values.
 -- Other types keep sub_type null.
 -- source_id is an 8 or 12 character sha256 hex. meeting is a free-text title.
+--
+-- This file does not ALTER, GRANT, REVOKE, or CREATE POLICY on storage.objects.
+-- Hosted postgres is not the owner of that table. Storage policies stay in
+-- supabase/dashboard/transcript_payloads_storage_policies.sql.
 
 -- Append DES to the relabeled v2 enum. Compare as text later in this file so the
 -- new label is not used in the same transaction (PostgreSQL ADD VALUE rule).
@@ -56,6 +60,30 @@ begin
   alter table flux.unit_refs drop constraint if exists unit_refs_source_id_check;
   alter table flux.unit_refs drop constraint if exists unit_refs_meeting_check;
 
+  -- 20261123120000 required source.* tokens. Hosted unit_refs still have
+  -- those after 20261213120000 (source.seed, source.handoff). Rewrite them
+  -- before the 13-field hex CHECK, the same way that file rewrites accepted
+  -- / -001 before its CHECKs. Known Kilnwatch tokens match
+  -- _control/id-migrations/2026-12-13-core-thirteen.md.
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'flux' and table_name = 'unit_refs' and column_name = 'source_id'
+  ) then
+    update flux.unit_refs
+    set source_id = case
+      when source_id ~ '^[0-9a-f]{8}$' or source_id ~ '^[0-9a-f]{12}$' then source_id
+      when source_id ~ '^source\.[0-9a-f]{8}$' then substring(source_id from 8)
+      when source_id ~ '^source\.[0-9a-f]{12}$' then substring(source_id from 8)
+      when source_id in ('source.seed', 'seed') then 'e37eae4c'
+      when source_id in ('source.handoff', 'handoff') then '249215fe'
+      else source_id
+    end
+    where not (
+      source_id ~ '^[0-9a-f]{8}$'
+      or source_id ~ '^[0-9a-f]{12}$'
+    );
+  end if;
+
   alter table flux.unit_refs add constraint unit_refs_type_check check (
     unit_type in ('DEC', 'REQ', 'ARC', 'DS', 'BR', 'WF', 'OQ', 'DES')
   );
@@ -67,9 +95,14 @@ begin
     source_id ~ '^[0-9a-f]{8}$'
     or source_id ~ '^[0-9a-f]{12}$'
   );
-  alter table flux.unit_refs add constraint unit_refs_meeting_check check (
-    meeting is null or btrim(meeting) <> ''
-  );
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'flux' and table_name = 'unit_refs' and column_name = 'meeting'
+  ) then
+    alter table flux.unit_refs add constraint unit_refs_meeting_check check (
+      meeting is null or btrim(meeting) <> ''
+    );
+  end if;
   alter table flux.unit_refs add constraint unit_refs_sub_type_check check (
     (
       unit_type = 'DES'

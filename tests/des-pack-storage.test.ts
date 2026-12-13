@@ -52,6 +52,9 @@ test("the des-pack storage migration is a file and is not executed against a hos
   assert.match(sql, /drop constraint if exists knowledge_units_sub_type_check/i);
   assert.match(sql, /add column if not exists sub_type text/i);
   assert.match(sql, /ui-screen/);
+  assert.match(sql, /source\.seed/);
+  assert.match(sql, /e37eae4c/);
+  assert.equal(/alter table storage\.objects/i.test(sql), false);
   assert.equal(sql.includes("XAI_API_KEY"), false);
 });
 
