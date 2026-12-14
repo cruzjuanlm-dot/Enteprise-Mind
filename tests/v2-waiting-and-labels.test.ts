@@ -6,9 +6,10 @@ import {
   WAITING_ON_YOU_UNOWNED_FIXTURE,
   waitingOnYouTotal,
 } from "../src/lib/v2/waiting-on-you";
+import { modelMode } from "../src/lib/llm";
 import {
   changeRequestLabel,
-  resolveWorkspaceMode,
+  displayMode,
   workspaceModeSubline,
 } from "../src/lib/v2/workspace-mode";
 
@@ -17,12 +18,28 @@ test("changeRequestLabel switches copy by workspace mode", () => {
   assert.equal(changeRequestLabel("flux"), "Draft PR");
 });
 
-test("resolveWorkspaceMode prefers cookie over FLUX_MODEL_MODE", () => {
-  assert.equal(resolveWorkspaceMode("flux", { FLUX_MODEL_MODE: "qwedia" } as unknown as NodeJS.ProcessEnv), "flux");
-  assert.equal(resolveWorkspaceMode(undefined, { FLUX_MODEL_MODE: "flux" } as unknown as NodeJS.ProcessEnv), "flux");
-  assert.equal(resolveWorkspaceMode(null, {} as unknown as NodeJS.ProcessEnv), "qwedia");
+test("displayMode prefers cookie over FLUX_MODEL_MODE for labels only", () => {
+  assert.equal(displayMode("flux", { FLUX_MODEL_MODE: "qwedia" } as unknown as NodeJS.ProcessEnv), "flux");
+  assert.equal(displayMode(undefined, { FLUX_MODEL_MODE: "flux" } as unknown as NodeJS.ProcessEnv), "flux");
+  assert.equal(displayMode(null, {} as unknown as NodeJS.ProcessEnv), "qwedia");
   assert.equal(workspaceModeSubline("qwedia"), "Qwedia · test mode");
   assert.equal(workspaceModeSubline("flux"), "Flux · BYO stack");
+});
+
+test("modelMode ignores workspace-mode cookie and stays env-driven", () => {
+  const qwediaEnv = { FLUX_MODEL_MODE: "qwedia" } as unknown as NodeJS.ProcessEnv;
+  const fluxEnv = { FLUX_MODEL_MODE: "flux" } as unknown as NodeJS.ProcessEnv;
+  const emptyEnv = {} as unknown as NodeJS.ProcessEnv;
+
+  assert.equal(modelMode(qwediaEnv), "qwedia");
+  assert.equal(modelMode(fluxEnv), "flux");
+  assert.equal(modelMode(emptyEnv), "qwedia");
+
+  // Cookie only affects displayMode — ModelAdapter routing must not follow it.
+  assert.equal(displayMode("flux", qwediaEnv), "flux");
+  assert.equal(modelMode(qwediaEnv), "qwedia");
+  assert.equal(displayMode("qwedia", fluxEnv), "qwedia");
+  assert.equal(modelMode(fluxEnv), "flux");
 });
 
 test("waiting-on-you total is reviews + owner questions + unowned (not tasks)", () => {

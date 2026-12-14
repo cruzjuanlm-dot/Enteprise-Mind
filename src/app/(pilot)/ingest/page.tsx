@@ -11,5 +11,5 @@ export default async function IngestRedirect({
     if (typeof value === "string") query.set(key, value);
   }
   const suffix = query.toString();
-  redirect(suffix ? `/capture/ingest?${suffix}` : "/capture/ingest");
+  redirect(suffix ? `/capture?${suffix}` : "/capture");
 }

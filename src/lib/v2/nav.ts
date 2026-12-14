@@ -51,6 +51,7 @@ const TITLE_CRUMBS: { match: string; crumbs: Crumb[]; exact?: boolean }[] = [
   { match: "/register", crumbs: [{ label: "Context" }, { label: "Register" }] },
   { match: "/knowledge-units", crumbs: [{ label: "Context" }, { label: "Knowledge units" }] },
   { match: "/capture", crumbs: [{ label: "Capture" }, { label: "Capture" }] },
+  { match: "/triage/reviews", crumbs: [{ label: "Capture" }, { label: "Triage & conflicts" }, { label: "Reviews" }] },
   { match: "/triage", crumbs: [{ label: "Capture" }, { label: "Triage & conflicts" }] },
   { match: "/sources", crumbs: [{ label: "Capture" }, { label: "Sources" }] },
   { match: "/change-log", crumbs: [{ label: "Capture" }, { label: "Change log" }] },

@@ -1,13 +1,19 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
 export function Card({
   children,
   className = "",
+  style,
 }: {
   children: ReactNode;
   className?: string;
+  style?: CSSProperties;
 }) {
-  return <section className={`v2-card ${className}`.trim()}>{children}</section>;
+  return (
+    <section className={`v2-card ${className}`.trim()} style={style}>
+      {children}
+    </section>
+  );
 }
 
 export function CardHeader({
@@ -28,6 +34,18 @@ export function CardHeader({
   );
 }
 
-export function CardBody({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`v2-card-b ${className}`.trim()}>{children}</div>;
+export function CardBody({
+  children,
+  className = "",
+  style,
+}: {
+  children: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  return (
+    <div className={`v2-card-b ${className}`.trim()} style={style}>
+      {children}
+    </div>
+  );
 }

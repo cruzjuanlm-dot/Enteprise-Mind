@@ -2,6 +2,9 @@ import { modelMode, type ModelMode } from "@/lib/llm";
 
 export type WorkspaceMode = ModelMode;
 
+/** Re-export env-driven ModelAdapter mode — never reads the workspace cookie. */
+export { modelMode };
+
 export const WORKSPACE_MODE_COOKIE = "flux_workspace_mode";
 
 /** Qwedia mode says "Change request"; Flux mode says "Draft PR". */
@@ -18,8 +21,11 @@ export function workspaceModeSubline(mode: WorkspaceMode, testMode = true): stri
   return testMode ? "Qwedia · test mode" : "Qwedia";
 }
 
-/** Prefer a cookie override for the avatar toggle; fall back to FLUX_MODEL_MODE via modelMode(). */
-export function resolveWorkspaceMode(
+/**
+ * Display-only mode for shell labels and badges.
+ * Cookie override falls back to env-driven modelMode(); never used for ModelAdapter routing.
+ */
+export function displayMode(
   cookieValue: string | undefined | null,
   env: NodeJS.ProcessEnv = process.env,
 ): WorkspaceMode {
