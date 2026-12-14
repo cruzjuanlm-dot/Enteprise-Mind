@@ -1,13 +1,15 @@
 import { cookies } from "next/headers";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { deskSnapshot } from "@/lib/desk/store";
 import { captureQueue } from "@/lib/hearthline-fixtures";
 import { roleLabel } from "@/lib/present";
 import { getContext } from "@/lib/session";
 import { selectTasksNavCount } from "@/lib/v2/select-work";
+import { sampleTriageCandidates } from "@/lib/v2/triage-fixtures";
 import { selectWaitingOnYou } from "@/lib/v2/waiting-on-you";
 import { displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
 import { AppShell } from "./app-shell";
+import { Skeleton } from "./skeleton";
 
 export async function V2ShellLayout({
   children,
@@ -36,23 +38,37 @@ export async function V2ShellLayout({
 
   const waiting = selectWaitingOnYou();
   const proposed = deskSnapshot().proposals.filter((proposal) => proposal.status === "proposed").length;
-  const triageCount = proposed + captureQueue().length;
+  const candidates = Math.max(sampleTriageCandidates().length, captureQueue().length);
+  const reviews = proposed;
+  // Resolved history is flag F2 — show 0 until storage exists.
+  const resolved = 0;
+  const triageCount = candidates + reviews;
 
   return (
-    <AppShell
-      showNav={showNav}
-      signedIn={Boolean(actor)}
-      workspaceName={workspaceName}
-      workspaceMode={workspaceMode}
-      scopeNote={scopeNote}
-      counts={{ tasks: selectTasksNavCount(), triage: triageCount }}
-      waitingCount={waiting.total}
-      waitingItems={waiting.items}
-      initials={initialsFor(displayName)}
-      displayName={displayName}
-    >
-      {children}
-    </AppShell>
+    <Suspense fallback={<Skeleton rows={8} />}>
+      <AppShell
+        showNav={showNav}
+        signedIn={Boolean(actor)}
+        workspaceName={workspaceName}
+        workspaceMode={workspaceMode}
+        scopeNote={scopeNote}
+        standardLabel="Standard 2.0.0"
+        syncLabel="synced"
+        counts={{
+          tasks: selectTasksNavCount(),
+          triage: triageCount,
+          candidates,
+          reviews,
+          resolved,
+        }}
+        waitingCount={waiting.total}
+        waitingItems={waiting.items}
+        initials={initialsFor(displayName)}
+        displayName={displayName}
+      >
+        {children}
+      </AppShell>
+    </Suspense>
   );
 }
 

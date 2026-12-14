@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
   oppositeWorkspaceMode,
   WORKSPACE_MODE_COOKIE,
@@ -16,12 +16,17 @@ export function AvatarMenu({
   displayName,
   workspaceMode,
   changeRequestCopy,
+  align = "right",
+  trigger,
 }: {
   initials: string;
   signedIn: boolean;
   displayName: string;
   workspaceMode: WorkspaceMode;
   changeRequestCopy: string;
+  align?: "left" | "right";
+  /** Optional custom trigger (workspace switcher). Defaults to initials avatar. */
+  trigger?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState(workspaceMode);
@@ -57,25 +62,69 @@ export function AvatarMenu({
 
   return (
     <div className="v2-avatar-wrap" ref={rootRef}>
-      <button
-        type="button"
-        className={`v2-av${open ? " open" : ""}`}
-        aria-expanded={open}
-        aria-controls={menuId}
-        aria-haspopup="menu"
-        title={displayName}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {initials}
-      </button>
+      {trigger ? (
+        <button
+          type="button"
+          className="v2-ws"
+          aria-expanded={open}
+          aria-controls={menuId}
+          aria-haspopup="menu"
+          title={displayName}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {trigger}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className={`v2-av${open ? " open" : ""}`}
+          aria-expanded={open}
+          aria-controls={menuId}
+          aria-haspopup="menu"
+          title={displayName}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {initials}
+        </button>
+      )}
       {open ? (
-        <div id={menuId} className="v2-menu v2-avatar-menu" role="menu">
+        <div id={menuId} className={`v2-menu v2-avatar-menu${align === "left" ? " v2-menu-left" : ""}`} role="menu">
           <div className="v2-menu-who">
             <b>{displayName}</b>
             <small>
               {workspaceModeLabel(mode)} · {changeRequestCopy}
             </small>
           </div>
+          <div className="v2-mh">Workspace mode</div>
+          <button
+            type="button"
+            className={`v2-mi${mode === "qwedia" ? " on" : ""}`}
+            role="menuitemradio"
+            aria-checked={mode === "qwedia"}
+            onClick={() => {
+              if (mode !== "qwedia") toggleMode();
+              else setOpen(false);
+            }}
+          >
+            <IconMode />
+            Qwedia
+            {mode === "qwedia" ? <span className="v2-mi-h">Current</span> : null}
+          </button>
+          <button
+            type="button"
+            className={`v2-mi${mode === "flux" ? " on" : ""}`}
+            role="menuitemradio"
+            aria-checked={mode === "flux"}
+            onClick={() => {
+              if (mode !== "flux") toggleMode();
+              else setOpen(false);
+            }}
+          >
+            <IconMode />
+            GitHub
+            {mode === "flux" ? <span className="v2-mi-h">Current</span> : null}
+          </button>
+          <div className="v2-msep" />
           <Link href="/profile" className="v2-mi" role="menuitem" onClick={() => setOpen(false)}>
             <IconUser />
             Profile
@@ -88,11 +137,6 @@ export function AvatarMenu({
             <IconAdmin />
             Admin
           </Link>
-          <button type="button" className="v2-mi" role="menuitem" onClick={toggleMode}>
-            <IconMode />
-            Workspace mode
-            <span className="v2-mi-h">Switch to {workspaceModeLabel(oppositeWorkspaceMode(mode))}</span>
-          </button>
           <div className="v2-msep" />
           {signedIn ? (
             <form action="/api/auth/logout" method="post">

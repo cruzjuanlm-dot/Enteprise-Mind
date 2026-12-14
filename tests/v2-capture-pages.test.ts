@@ -66,9 +66,11 @@ test("mode copy helper stays Draft PR vs Change request", () => {
 
 test("crumbs for triage reviews include the Reviews segment", () => {
   assert.deepEqual(crumbsForPath("/triage/reviews"), [
-    { label: "Capture" },
-    { label: "Triage & conflicts" },
+    { label: "Triage", href: "/triage" },
     { label: "Reviews" },
   ]);
-  assert.deepEqual(crumbsForPath("/sources/abc"), [{ label: "Capture" }, { label: "Sources" }]);
+  assert.deepEqual(crumbsForPath("/sources/abc"), [
+    { label: "History", href: "/sources" },
+    { label: "Sources" },
+  ]);
 });

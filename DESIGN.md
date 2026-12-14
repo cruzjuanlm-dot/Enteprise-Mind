@@ -3,6 +3,8 @@
 Status: adopted in `src/app/globals.css` and `sites/certification/app/globals.css`.
 Light workspace. The app shell follows the knowledge-capture reference: a fixed dark sidebar, a 48px header, a page capped at 1540px, grids, and a right-hand record drawer. The accent is hearth copper, not the reference yellow.
 
+**Flux v4 note:** For `src/app` only, the Linear v4 direction in `docs/design/v4` (on branch `design/flux-v4-reference`) supersedes this file. Tokens and shell live in `src/app/v2.css` and `src/components/v2/`. The certification site is unchanged and still follows the Hearth ledger system below.
+
 ## Directions compared
 
 Two certification directions were set side by side before this system was committed. They share no layout, type, color, or imagery.

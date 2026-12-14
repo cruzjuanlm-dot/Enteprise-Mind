@@ -1,13 +1,21 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { Fragment, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
-import { crumbsForPath, isNavActive, V2_NAV_GROUPS } from "@/lib/v2/nav";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Fragment, useEffect, useId, useState, type ReactNode } from "react";
+import {
+  crumbsForPath,
+  isNavActive,
+  isTriageSectionActive,
+  V2_NAV_GROUPS,
+  V2_NAV_SETTINGS,
+  V2_NAV_TOP,
+} from "@/lib/v2/nav";
 import { changeRequestLabel, workspaceModeSubline, type WorkspaceMode } from "@/lib/v2/workspace-mode";
 import type { WaitingOnYouItem } from "@/lib/v2/waiting-on-you";
 import { AvatarMenu } from "./avatar-menu";
-import { IconCapture, IconChevron, IconMenu, IconSearch, LedgerMark, navIconFor } from "./icons";
+import { BottomBar } from "./bottom-bar";
+import { IconChevron, IconMenu, IconSearch, navIconFor } from "./icons";
 import { WaitingBell } from "./waiting-bell";
 
 export type AppShellProps = {
@@ -32,8 +40,8 @@ export function AppShell({
   workspaceName,
   workspaceMode,
   scopeNote = null,
-  standardLabel = "@valueflux/standard 2.0.0",
-  syncLabel = "Synced just now",
+  standardLabel = "Standard 2.0.0",
+  syncLabel = "synced",
   counts = {},
   waitingCount,
   waitingItems,
@@ -42,18 +50,20 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [query, setQuery] = useState("");
   const navId = useId();
-  const crumbs = crumbsForPath(pathname);
-  const modeColor = workspaceMode === "flux" ? "var(--flux-on-dark)" : "var(--qwedia-on-dark)";
-  const modeDot = workspaceMode === "flux" ? "#5B8BD0" : "#2FA58A";
+  const search = searchParams?.toString() ? `?${searchParams.toString()}` : "";
+  const crumbs = crumbsForPath(pathname, search);
   const crLabel = changeRequestLabel(workspaceMode);
+  const isDetail =
+    /^\/(projects|knowledge-units|units|work|areas|sources)\/[^/]+/.test(pathname) ||
+    pathname.startsWith("/triage/reviews/");
 
   useEffect(() => {
     setDrawerOpen(false);
-  }, [pathname]);
+  }, [pathname, search]);
 
   useEffect(() => {
     if (!drawerOpen) return;
@@ -64,10 +74,34 @@ export function AppShell({
     return () => document.removeEventListener("keydown", onKey);
   }, [drawerOpen]);
 
-  function onSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const value = query.trim();
-    router.push(value ? `/search?q=${encodeURIComponent(value)}` : "/search");
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        router.push("/search");
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [router]);
+
+  function renderNavItem(item: (typeof V2_NAV_TOP)[number], opts?: { sub?: boolean }) {
+    const Icon = navIconFor(item.href);
+    const active = isNavActive(pathname, item.href, search);
+    const count = item.countKey ? counts[item.countKey] : undefined;
+    return (
+      <Link
+        key={`${item.href}-${item.label}`}
+        href={item.href}
+        className={`v2-ni${opts?.sub ? " sub" : ""}${active ? " on" : ""}`}
+        aria-current={active ? "page" : undefined}
+        onClick={() => setDrawerOpen(false)}
+      >
+        {opts?.sub ? null : <Icon />}
+        {item.label}
+        {count != null && count > 0 ? <span className="v2-ct">{count}</span> : null}
+      </Link>
+    );
   }
 
   return (
@@ -81,117 +115,120 @@ export function AppShell({
             <button type="button" className="v2-drawer-backdrop" aria-label="Close menu" onClick={() => setDrawerOpen(false)} />
           ) : null}
           <aside className="v2-side" data-open={drawerOpen ? "true" : "false"} id={navId}>
-            <Link href="/projects" className="v2-brand" onClick={() => setDrawerOpen(false)}>
-              <LedgerMark />
-              Flux
-            </Link>
-            <div className="v2-ws" title={scopeNote ?? workspaceName}>
-              <span className="v2-ws-dot" style={{ background: modeDot }} />
-              <span>
-                <b>{workspaceName}</b>
-                <small style={{ color: modeColor }}>{workspaceModeSubline(workspaceMode)}</small>
-              </span>
-              <IconChevron className="v2-ic v2-ws-chevron" />
+            <div className="v2-ws-row" style={{ display: "flex", alignItems: "center", gap: 0 }}>
+              <AvatarMenu
+                initials={initials}
+                signedIn={signedIn}
+                displayName={displayName}
+                workspaceMode={workspaceMode}
+                changeRequestCopy={crLabel}
+                align="left"
+                trigger={
+                  <>
+                    <span className="v2-ws-mark" aria-hidden="true">
+                      {initials.slice(0, 1)}
+                    </span>
+                    <span className="v2-ws-copy" title={scopeNote ?? workspaceName}>
+                      <b>{workspaceName}</b>
+                      <small>{workspaceModeSubline(workspaceMode)}</small>
+                    </span>
+                    <IconChevron className="v2-ic v2-ws-chevron" />
+                  </>
+                }
+              />
+              <div className="v2-ws-tools">
+                <WaitingBell count={waitingCount} items={waitingItems} />
+                <Link href="/search" className="v2-ibtn" title="Search (⌘K)" aria-label="Search">
+                  <IconSearch />
+                </Link>
+              </div>
             </div>
+
             <nav className="v2-nav" aria-label="Primary">
+              {V2_NAV_TOP.map((item) => {
+                if (item.children?.length) {
+                  const parentActive = isTriageSectionActive(pathname);
+                  const ParentIcon = navIconFor(item.href);
+                  const parentCount = item.countKey ? counts[item.countKey] : undefined;
+                  return (
+                    <div key={item.href}>
+                      <Link
+                        href={item.href}
+                        className={`v2-ni${parentActive ? " on" : ""}`}
+                        aria-current={parentActive && pathname === "/triage" && !search.includes("tab=resolved") ? "page" : undefined}
+                        onClick={() => setDrawerOpen(false)}
+                      >
+                        <ParentIcon />
+                        {item.label}
+                        {parentCount != null && parentCount > 0 ? <span className="v2-ct">{parentCount}</span> : null}
+                      </Link>
+                      {item.children.map((child) => renderNavItem(child, { sub: true }))}
+                    </div>
+                  );
+                }
+                return renderNavItem(item);
+              })}
+
               {V2_NAV_GROUPS.map((group) => (
                 <section key={group.id}>
                   <div className="v2-grp">
-                    <IconChevron className="v2-ic" />
                     {group.label}
+                    <IconChevron className="v2-ic" />
                   </div>
-                  {group.items.map((item) => {
-                    const Icon = navIconFor(item.href);
-                    const active = isNavActive(pathname, item.href);
-                    const count = item.countKey ? counts[item.countKey] : undefined;
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        className={`v2-ni${active ? " on" : ""}`}
-                        aria-current={active ? "page" : undefined}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <Icon />
-                        {item.label}
-                        {count != null && count > 0 ? <span className="v2-ct">{count}</span> : null}
-                      </Link>
-                    );
-                  })}
+                  {group.items.map((item) => renderNavItem(item))}
                 </section>
               ))}
             </nav>
+
             <div className="v2-side-foot">
-              {standardLabel}
-              <br />
-              {syncLabel}
+              {renderNavItem(V2_NAV_SETTINGS)}
+              <div className="v2-side-sync">
+                {standardLabel} · {syncLabel}
+              </div>
             </div>
           </aside>
         </>
       ) : null}
 
       <div className={showNav ? "v2-main" : "v2-main v2-main-plain"}>
-        <header className="v2-top">
+        <div className={showNav ? "v2-panel" : undefined}>
           {showNav ? (
-            <button
-              type="button"
-              className="v2-menu-toggle"
-              aria-expanded={drawerOpen}
-              aria-controls={navId}
-              onClick={() => setDrawerOpen((value) => !value)}
-            >
-              <IconMenu />
-              <span className="sr-only">Menu</span>
-            </button>
+            <header className="v2-top">
+              {isDetail ? (
+                <button type="button" className="v2-menu-toggle" aria-label="Back" onClick={() => router.back()}>
+                  <IconChevron style={{ transform: "rotate(90deg)" }} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="v2-menu-toggle"
+                  aria-expanded={drawerOpen}
+                  aria-controls={navId}
+                  onClick={() => setDrawerOpen((value) => !value)}
+                >
+                  <IconMenu />
+                  <span className="sr-only">Menu</span>
+                </button>
+              )}
+              <div className="v2-crumbs" aria-label="Breadcrumb">
+                {crumbs.map((crumb, index) => (
+                  <Fragment key={`${crumb.label}-${index}`}>
+                    {index > 0 ? <span className="v2-sep">/</span> : null}
+                    {index === crumbs.length - 1 ? <b>{crumb.label}</b> : <span>{crumb.label}</span>}
+                  </Fragment>
+                ))}
+              </div>
+              <div className="v2-top-actions">
+                <WaitingBell count={waitingCount} items={waitingItems} />
+              </div>
+            </header>
           ) : null}
-          <div className="v2-crumbs" aria-label="Breadcrumb">
-            {crumbs.map((crumb, index) => (
-              <Fragment key={`${crumb.label}-${index}`}>
-                {index > 0 ? <span className="v2-sep">/</span> : null}
-                {crumb.href ? (
-                  <Link href={crumb.href}>{crumb.label}</Link>
-                ) : index === crumbs.length - 1 ? (
-                  <b>{crumb.label}</b>
-                ) : (
-                  <span>{crumb.label}</span>
-                )}
-              </Fragment>
-            ))}
+          <div id="main" className="v2-page" tabIndex={-1}>
+            <div className="v2-page-pad">{children}</div>
           </div>
-          <form className="v2-search" action="/search" method="get" onSubmit={onSearch}>
-            <IconSearch />
-            <label className="sr-only" htmlFor="v2-header-search">
-              Search units, systems, entities
-            </label>
-            <input
-              id="v2-header-search"
-              name="q"
-              type="search"
-              placeholder="Search units, systems, entities"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <kbd>⌘K</kbd>
-          </form>
-          <div className="v2-top-actions">
-            <Link href="/capture" className="v2-btn v2-btn-primary v2-new-capture">
-              <IconCapture />
-              New capture
-            </Link>
-            <WaitingBell count={waitingCount} items={waitingItems} />
-            <AvatarMenu
-              initials={initials}
-              signedIn={signedIn}
-              displayName={displayName}
-              workspaceMode={workspaceMode}
-              changeRequestCopy={crLabel}
-            />
-          </div>
-        </header>
-        <div id="main" className="v2-page" tabIndex={-1}>
-          {children}
         </div>
       </div>
+      {showNav ? <BottomBar /> : null}
     </div>
   );
 }
