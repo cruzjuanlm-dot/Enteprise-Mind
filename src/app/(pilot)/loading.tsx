@@ -1,5 +1,5 @@
-import { LoadingRecords } from "@/components/loading-records";
+import { Skeleton } from "@/components/v2";
 
 export default function Loading() {
-  return <LoadingRecords />;
+  return <Skeleton rows={8} />;
 }

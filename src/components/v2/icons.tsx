@@ -172,6 +172,15 @@ export function IconSignOut(props: IconProps) {
   );
 }
 
+export function IconSettings(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4" />
+    </Icon>
+  );
+}
+
 export function LedgerMark({ className = "v2-brand-mark" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 22 28" aria-hidden="true">
@@ -183,7 +192,8 @@ export function LedgerMark({ className = "v2-brand-mark" }: { className?: string
 }
 
 export function navIconFor(href: string) {
-  switch (href) {
+  const path = href.split("?")[0] ?? href;
+  switch (path) {
     case "/projects":
       return IconProjects;
     case "/tasks":
@@ -197,11 +207,16 @@ export function navIconFor(href: string) {
     case "/capture":
       return IconCapture;
     case "/triage":
+    case "/triage/reviews":
       return IconTriage;
     case "/sources":
       return IconSources;
     case "/change-log":
       return IconChangeLog;
+    case "/search":
+      return IconSearch;
+    case "/settings":
+      return IconSettings;
     default:
       return IconProjects;
   }

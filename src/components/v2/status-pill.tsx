@@ -1,35 +1,10 @@
 import type { ReactNode } from "react";
+import { normalizeStatusKind, StatusIcon, type StatusIconKind } from "./status-icon";
 
-export type StatusKind = "Confirmed" | "Proposed" | "Unresolved" | "Rejected" | "Superseded";
-
-const ICONS: Record<StatusKind, ReactNode> = {
-  Confirmed: (
-    <svg className="v2-ic" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  ),
-  Proposed: (
-    <svg className="v2-ic" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="7" />
-    </svg>
-  ),
-  Unresolved: (
-    <svg className="v2-ic" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M12 8v4M12 16h.01" />
-      <circle cx="12" cy="12" r="9" />
-    </svg>
-  ),
-  Rejected: (
-    <svg className="v2-ic" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M18 6 6 18M6 6l12 12" />
-    </svg>
-  ),
-  Superseded: (
-    <svg className="v2-ic" viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M5 12h14M13 6l6 6-6 6" />
-    </svg>
-  ),
-};
+export type StatusKind = Extract<
+  StatusIconKind,
+  "Confirmed" | "Proposed" | "Unresolved" | "Rejected" | "Superseded"
+>;
 
 const CLASS: Record<StatusKind, string> = {
   Confirmed: "v2-st-confirmed",
@@ -40,16 +15,13 @@ const CLASS: Record<StatusKind, string> = {
 };
 
 function normalize(status: string): StatusKind | null {
-  const key = status.trim().toLowerCase();
-  if (key === "confirmed" || key === "accepted") return "Confirmed";
-  if (key === "proposed") return "Proposed";
-  if (key === "unresolved") return "Unresolved";
-  if (key === "rejected") return "Rejected";
-  if (key === "superseded") return "Superseded";
-  return null;
+  const kind = normalizeStatusKind(status);
+  if (!kind) return null;
+  if (kind === "Blocked" || kind === "Done") return null;
+  return kind;
 }
 
-/** Status pill — Confirmed, Proposed, Unresolved, Rejected, Superseded. */
+/** Status display — Linear icon + label text, no pill background. */
 export function StatusPill({ status, className = "" }: { status: string; className?: string }) {
   const kind = normalize(status);
   if (!kind) {
@@ -57,7 +29,7 @@ export function StatusPill({ status, className = "" }: { status: string; classNa
   }
   return (
     <span className={`v2-chip ${CLASS[kind]} ${className}`.trim()}>
-      {ICONS[kind]}
+      <StatusIcon status={kind} kind={kind} />
       {kind}
     </span>
   );
@@ -65,3 +37,23 @@ export function StatusPill({ status, className = "" }: { status: string; classNa
 
 /** Alias matching the design-system name. */
 export const Badge = StatusPill;
+
+/** Type label chip with a colored entity dot (22 px, 11 px radius). */
+export function LabelChip({
+  children,
+  entity,
+  suggested = false,
+  className = "",
+}: {
+  children: ReactNode;
+  entity?: "role" | "team" | "system" | "data" | "term" | "unit";
+  suggested?: boolean;
+  className?: string;
+}) {
+  return (
+    <span className={`v2-label-chip${suggested ? " is-suggested" : ""} ${className}`.trim()}>
+      {entity ? <span className="v2-label-dot" data-entity={entity} /> : null}
+      {children}
+    </span>
+  );
+}

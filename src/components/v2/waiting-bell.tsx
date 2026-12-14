@@ -4,6 +4,13 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { WaitingOnYouItem } from "@/lib/v2/waiting-on-you";
 import { IconBell } from "./icons";
+import { StatusIcon } from "./status-icon";
+
+const GROUP_META = {
+  review: { label: "To review", kind: "Confirmed" as const },
+  question: { label: "Questions for you", kind: "Unresolved" as const },
+  unowned: { label: "Needs an owner", kind: "Proposed" as const },
+};
 
 export function WaitingBell({
   count,
@@ -32,7 +39,12 @@ export function WaitingBell({
     };
   }, [open]);
 
-  const kindLabel = { review: "Review", question: "Question", unowned: "Unowned" } as const;
+  const groups = (["review", "question", "unowned"] as const).map((bucket) => ({
+    bucket,
+    label: GROUP_META[bucket].label,
+    iconKind: GROUP_META[bucket].kind,
+    items: items.filter((item) => item.kind === bucket),
+  }));
 
   return (
     <div className="v2-bell" ref={rootRef}>
@@ -50,24 +62,31 @@ export function WaitingBell({
       </button>
       {open ? (
         <div id={labelId} className="v2-menu v2-bell-menu" role="menu">
-          <div className="v2-menu-who">
-            <b>Waiting on you</b>
-            <small>Pending reviews, owner questions, and unowned items — not assigned tasks.</small>
-          </div>
           {items.length === 0 ? (
             <p className="v2-menu-empty">Nothing waiting right now.</p>
           ) : (
-            <ul className="v2-bell-list">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <Link href={item.href} className="v2-mi" role="menuitem" onClick={() => setOpen(false)}>
-                    <span className="v2-bell-kind">{kindLabel[item.kind]}</span>
-                    <span className="v2-bell-title">{item.title}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            groups.map((group, index) =>
+              group.items.length === 0 ? null : (
+                <div key={group.bucket}>
+                  {index > 0 ? <div className="v2-msep" /> : null}
+                  <div className="v2-mh">
+                    {group.label} · {group.items.length}
+                  </div>
+                  <ul className="v2-bell-list">
+                    {group.items.map((item) => (
+                      <li key={item.id}>
+                        <Link href={item.href} className="v2-mi" role="menuitem" onClick={() => setOpen(false)}>
+                          <StatusIcon status={group.iconKind} kind={group.iconKind} />
+                          <span className="v2-bell-title">{item.title}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ),
+            )
           )}
+          <div className="v2-msep" />
           <Link href="/triage" className="v2-mi v2-mi-footer" onClick={() => setOpen(false)}>
             Open triage
           </Link>
