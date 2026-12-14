@@ -11,5 +11,5 @@ export default async function CompileRedirect({
     if (typeof value === "string") query.set(key, value);
   }
   const suffix = query.toString();
-  redirect(suffix ? `/capture/compile?${suffix}` : "/capture/compile");
+  redirect(suffix ? `/capture?${suffix}` : "/capture");
 }

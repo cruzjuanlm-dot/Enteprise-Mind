@@ -1,118 +1,129 @@
-import { GoogleMeetDeploy } from "@/components/google-meet-deploy";
-import { KnowledgeInstructions } from "@/components/knowledge-instructions";
-import { MeetingDesk, type MeetingGridRow } from "@/components/meeting-desk";
-import { CaptureTabs } from "@/components/v2/capture-tabs";
-import { PageHeader } from "@/components/v2";
-import { DEMO_MEETING, loadMeetingBoard, MEETING_STEPS } from "@/lib/desk/meetings";
+import Link from "next/link";
+import { cookies } from "next/headers";
+import { ErrorState, PageHeader } from "@/components/v2";
+import { canIngest } from "@/lib/authz";
 import { deskSettings } from "@/lib/desk/settings";
-import { deskSnapshot } from "@/lib/desk/store";
-import { captureQueue, SAMPLE_MEETINGS } from "@/lib/hearthline-fixtures";
-import { describeKnowledgeUnitInstructions } from "@/lib/knowledge/instructions";
+import { llmEnabled } from "@/lib/llm";
 import { loadSeedEntities } from "@/lib/ontology";
+import { errorText } from "@/lib/present";
 import { meetDeployAccess } from "@/lib/recall/deploy-meet";
 import { CLIENT_WORKSPACES } from "@/lib/recall/google-meet";
 import { getContext } from "@/lib/session";
+import { shortSourceHash } from "@/lib/v2/evidence-quote";
+import { changeRequestLabel, displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
+import { CaptureJobsPanel, kindFromSourceSystem, type LiveCaptureJob } from "./_components/capture-jobs-panel";
+import { MeetingCapture } from "./_components/meeting-capture";
+import { TranscriptCapture } from "./_components/transcript-capture";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Capture · Flux" };
 
-export default async function CapturePage() {
-  const [{ actor }, board] = await Promise.all([getContext(), loadMeetingBoard()]);
-  const access = meetDeployAccess(actor);
-  const settings = deskSettings();
-  const projects = loadSeedEntities()
-    .filter((entity) => entity.type === "project")
-    .map((entity) => ({ id: entity.id, name: entity.name }));
-  const instructions = describeKnowledgeUnitInstructions();
-  const step = Math.min(deskSnapshot().meetingStep, MEETING_STEPS.length - 1);
-  const current = MEETING_STEPS[step] ?? MEETING_STEPS[0];
-  const rows: MeetingGridRow[] = [
-    ...board.meetings.map((meeting) => ({
-      id: meeting.id,
-      title: meeting.title,
-      projectId: meeting.projectId,
-      startsAt: meeting.startsAt,
-      kind: "workspace" as const,
-      detail: meeting.id === DEMO_MEETING.id ? "Workspace meeting. Recall is mocked on this page and no request is sent." : "Workspace meeting.",
-    })),
-    ...SAMPLE_MEETINGS.map((meeting) => ({
-      id: meeting.id,
-      title: meeting.title,
-      projectId: meeting.projectId,
-      startsAt: meeting.startsAt,
-      kind: "sample" as const,
-      detail: `${meeting.department}. Sample source. The transcript file is not stored in this app.`,
-    })),
-  ];
+export default async function CapturePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string; job?: string; state?: string }>;
+}) {
+  const params = await searchParams;
+  const jar = await cookies();
+  const workspaceMode = displayMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
+  const crLabel = changeRequestLabel(workspaceMode);
 
-  return (
-    <main>
-      <PageHeader
-        title="Capture"
-        description={`Send Flux Bot into a Google Meet, then open a source for its units. Showing ${
-          board.source === "supabase" ? "Supabase" : "the fictional seed"
-        }, plus the Hearthline sample meetings. The transcript is not kept.`}
-      />
-      <CaptureTabs active="meetings" />
-      {board.note ? <p className="notice">{board.note}</p> : null}
-      <GoogleMeetDeploy
-        access={access}
-        recallConfigured={settings.recallConfigured}
-        subscriptionActive={settings.subscriptionActive}
-        projects={projects}
-        workspaces={[...CLIENT_WORKSPACES]}
-      />
-      <KnowledgeInstructions
-        access={access}
-        source={instructions.source}
-        instructions={instructions.instructions}
-        appendixPending={instructions.appendixPending}
-      />
-      <MeetingDesk rows={rows} queue={captureQueue()} />
-      <section className="panel follow" aria-labelledby="mock-heading">
-        <div className="panel-heading">
-          <div>
-            <h2 id="mock-heading">Mocked Recall · {DEMO_MEETING.title}</h2>
-            <p>{current.label}. {current.detail}</p>
-          </div>
-          <form action="/api/desk/meeting" method="post">
-            <button className="btn" type="submit">
-              {step === MEETING_STEPS.length - 1 ? "Run the mock again" : "Advance the mock"}
-            </button>
-          </form>
+  try {
+    const { actor, repo, mode } = await getContext();
+    const access = meetDeployAccess(actor);
+    const settings = deskSettings();
+    const seedProjects = loadSeedEntities()
+      .filter((entity) => entity.type === "project")
+      .map((entity) => ({ id: entity.id, name: entity.name }));
+    const notice = errorText(params.error);
+    const modelOn = llmEnabled();
+    const allowed = actor ? actor.memberships.some((membership) => canIngest(actor, membership.tenantId)) : false;
+
+    const [projects, departments] = actor && allowed ? await Promise.all([repo.listProjects(actor), repo.listDepartments(actor)]) : [[], []];
+
+    let liveJobs: LiveCaptureJob[] = [];
+    if (actor) {
+      const jobs = await repo.listJobs(actor);
+      liveJobs = await Promise.all(
+        jobs.map(async (job) => {
+          let hash = shortSourceHash(job.id);
+          let kind = "Upload";
+          let unitCount = 0;
+          let projectName: string | null = null;
+          if (job.transcriptId) {
+            const transcript = await repo.getTranscript(job.transcriptId);
+            if (transcript) {
+              hash = shortSourceHash(transcript.contentHash);
+              kind = kindFromSourceSystem(transcript.sourceSystem);
+              const units = await repo.listUnitsForTranscript(job.transcriptId);
+              unitCount = units.length;
+              if (transcript.projectId) {
+                const project = await repo.getProject(transcript.projectId);
+                projectName = project?.name ?? null;
+              }
+            }
+          }
+          return { job, hash, kind, unitCount, projectName };
+        }),
+      );
+    }
+
+    return (
+      <main>
+        <PageHeader
+          title="Capture"
+          description="Bring in a meeting or a document. Flux extracts candidate units, checks them against the standard, and sends them to triage."
+        />
+
+        {notice ? (
+          <p className="v2-notice" data-tone="danger" role="alert">
+            {notice}
+          </p>
+        ) : null}
+
+        <p className="v2-muted" style={{ marginBottom: 16 }}>
+          {modelOn
+            ? "The model is on. Qwedia mode calls Vercel AI Gateway when extraction runs."
+            : "The model is off, so extraction uses the deterministic reader. Unstated fields stay unknown."}{" "}
+          {mode === "memory" ? "This session stores records in the local demo process." : "Records are stored for this company."}
+        </p>
+
+        <div className="v2-capture-grid">
+          <MeetingCapture
+            access={access}
+            recallConfigured={settings.recallConfigured}
+            subscriptionActive={settings.subscriptionActive}
+            projects={projects.length > 0 ? projects : seedProjects}
+            workspaces={[...CLIENT_WORKSPACES]}
+          />
+          <TranscriptCapture
+            signedIn={Boolean(actor)}
+            allowed={allowed}
+            projects={projects}
+            departments={departments}
+          />
         </div>
-        <div className="panel-body">
-          <dl className="fields">
-            <div>
-              <dt>When</dt>
-              <dd className="mono">2026-11-20 15:00 UTC</dd>
-            </div>
-            <div>
-              <dt>Bot</dt>
-              <dd className="mono">{DEMO_MEETING.recallBotId}</dd>
-            </div>
-            <div>
-              <dt>Speakers</dt>
-              <dd>{DEMO_MEETING.speakers.join(", ")}</dd>
-            </div>
-            <div>
-              <dt>Artifact</dt>
-              <dd className="mono">
-                {DEMO_MEETING.segmentCount} segments · {DEMO_MEETING.contentSha256.slice(0, 12)}
-              </dd>
-            </div>
-          </dl>
-        </div>
-        <ol className="steps" aria-label="Recall lifecycle">
-          {MEETING_STEPS.map((item, index) => (
-            <li key={item.id} data-current={item.id === current.id ? "true" : undefined} data-done={index < step ? "true" : undefined}>
-              <strong>{item.label}</strong>
-              <p className="meta">{item.detail}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
-    </main>
-  );
+
+        <CaptureJobsPanel
+          liveJobs={liveJobs}
+          selectedId={params.job}
+          workspaceMode={workspaceMode}
+          crLabel={crLabel}
+        />
+      </main>
+    );
+  } catch {
+    return (
+      <main>
+        <PageHeader title="Capture" description="Bring in a meeting or a document." />
+        <ErrorState title="Capture could not load" retryHref="/capture">
+          <p>
+            Something went wrong loading capture. <Link href="/capture">Retry</Link> or open{" "}
+            <Link href="/triage">Triage</Link>.
+          </p>
+        </ErrorState>
+      </main>
+    );
+  }
 }
