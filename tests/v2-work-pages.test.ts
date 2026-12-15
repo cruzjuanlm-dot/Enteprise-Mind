@@ -21,9 +21,12 @@ test("selectWorkProjects returns list density and board columns", () => {
   const data = selectWorkProjects({ view: "list" });
   assert.equal(data.demoState, "ok");
   assert.ok(data.filtered.length >= 6);
-  assert.ok(data.selected);
-  assert.equal(data.selected?.name, "Kilnwatch teaching release");
+  assert.equal(data.selected, null);
+  assert.ok(data.groups.some((g) => g.projects.some((p) => p.name === "Kilnwatch teaching release")));
   assert.equal(data.summary.projectCount, WORK_PROJECT_FIXTURES.length);
+
+  const selected = selectWorkProjects({ view: "list", selectedId: "project.kilnwatch" });
+  assert.equal(selected.selected?.name, "Kilnwatch teaching release");
 
   const board = selectWorkProjects({ view: "board" });
   assert.deepEqual(

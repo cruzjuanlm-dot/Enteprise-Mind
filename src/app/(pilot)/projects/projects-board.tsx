@@ -1,36 +1,60 @@
-import type { WorkProjectFixture, ProjectStage } from "@/lib/v2/work-page-fixtures";
+import Link from "next/link";
+import type { ProjectStage, WorkProjectFixture } from "@/lib/v2/work-page-fixtures";
+import { ProgressRing } from "./progress-ring";
+import { StageStatusIcon } from "./stage-status-icon";
+
+function boardMeta(project: WorkProjectFixture): string {
+  if (project.stage === "Blocked" && project.blockedBy) {
+    return `Waiting on an answer (${project.blockedBy})`;
+  }
+  if (project.stage === "Shipped") {
+    return `Shipped ${project.lastCaptureDate}`;
+  }
+  if (project.inTriage > 0) {
+    return `${project.inTriage} waiting in triage`;
+  }
+  if (project.openQuestions > 0) {
+    return `${project.openQuestions} open question${project.openQuestions === 1 ? "" : "s"}`;
+  }
+  return "All caught up";
+}
 
 export function ProjectsBoard({
   columns,
 }: {
-  columns: { stage: ProjectStage; projects: WorkProjectFixture[] }[];
+  columns: { stage: ProjectStage; label: string; projects: WorkProjectFixture[] }[];
 }) {
   return (
-    <div className="v2-board" data-testid="projects-board" role="list" aria-label="Projects board">
+    <div className="work-board" data-testid="projects-board" role="list" aria-label="Projects board">
       {columns.map((column) => (
-        <section key={column.stage} className="v2-board-col" role="listitem" aria-label={`${column.stage} column`}>
-          <div className="v2-board-col-h">
-            {column.stage}
-            <span>{column.projects.length}</span>
+        <section
+          key={column.stage}
+          className="work-board-col"
+          role="listitem"
+          aria-label={`${column.label} column`}
+        >
+          <div className="work-board-col-h">
+            <StageStatusIcon stage={column.stage} />
+            <span>{column.label}</span>
+            <span className="v2-muted">{column.projects.length}</span>
           </div>
           {column.projects.map((project) => (
-            <article key={project.id} className="v2-bcard">
-              <h4>{project.name}</h4>
-              <div className="lead">{project.lead}</div>
-              <div className="meta">
-                {project.stage === "Blocked" && project.blockedBy ? (
-                  <span className="v2-mini u">Blocked by {project.blockedBy}</span>
-                ) : null}
-                {project.units > 0 ? <span className="v2-mini">{project.units} units</span> : null}
-                {project.proposed > 0 ? <span className="v2-mini w">{project.proposed} proposed</span> : null}
-                {project.openQuestions > 0 ? <span className="v2-mini u">{project.openQuestions} OQ</span> : null}
-                {project.openTasks > 0 ? <span className="v2-mini">{project.openTasks} tasks</span> : null}
-                {project.inTriage > 0 ? <span className="v2-mini">{project.inTriage} in triage</span> : null}
-                {project.stage === "Shipped" ? (
-                  <span className="v2-mini">{project.lastCapture.split("·").pop()?.trim() ?? project.lastCapture}</span>
-                ) : null}
+            <Link key={project.id} href={`/projects/${encodeURIComponent(project.id)}`} className="work-bcard">
+              <div className="work-bcard-title">
+                <StageStatusIcon stage={project.stage} />
+                <span>{project.name}</span>
               </div>
-            </article>
+              <div className="work-bcard-lead">
+                <span className="work-av" aria-hidden="true">
+                  {project.leadInitials}
+                </span>
+                {project.lead}
+                <span className="work-bcard-progress">
+                  <ProgressRing value={project.progressPercent} size={12} showLabel={false} />
+                </span>
+              </div>
+              <div className="work-bcard-meta">{boardMeta(project)}</div>
+            </Link>
           ))}
         </section>
       ))}

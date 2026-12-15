@@ -2,18 +2,24 @@ import {
   WORK_PROJECT_FIXTURES,
   WORK_SUMMARY_FIXTURE,
   WORK_TASK_FIXTURES,
+  WORK_WAITING_CARD_FIXTURES,
+  projectStageLabel,
   type ProjectStage,
   type TaskBucket,
   type TaskReadiness,
   type WorkProjectFixture,
   type WorkTaskFixture,
+  type WorkWaitingCard,
 } from "./work-page-fixtures";
 
 export type ProjectViewMode = "list" | "board";
+export type ProjectScope = "all" | "active" | "mine";
 
 export type ProjectsQuery = {
   stage?: ProjectStage | "Any";
   lead?: string | "Any";
+  /** View-bar scope: All projects / Active / Mine */
+  scope?: ProjectScope;
   view?: ProjectViewMode;
   selectedId?: string | null;
   /** Demo: force empty or error for empty/error state pages */
@@ -39,7 +45,17 @@ export type WorkSummary = {
   tasksDueThisWeek: number;
 };
 
+/** Board column order matches Linear reference (Planned first). */
 const BOARD_STAGES: ProjectStage[] = ["Proposed", "Active", "Blocked", "Shipped"];
+
+/** List group order matches v4-01 (Active first). */
+const LIST_STAGES: ProjectStage[] = ["Active", "Proposed", "Blocked", "Shipped"];
+
+export type ProjectStageGroup = {
+  stage: ProjectStage;
+  label: string;
+  projects: WorkProjectFixture[];
+};
 
 /** Load projects for the Work pages. Uses WORK_PROJECT_FIXTURES until a repository stage query exists. */
 export function selectWorkProjects(query: ProjectsQuery = {}): {
@@ -48,13 +64,18 @@ export function selectWorkProjects(query: ProjectsQuery = {}): {
   selected: WorkProjectFixture | null;
   leads: string[];
   stages: ProjectStage[];
-  board: { stage: ProjectStage; projects: WorkProjectFixture[] }[];
+  board: { stage: ProjectStage; label: string; projects: WorkProjectFixture[] }[];
+  groups: ProjectStageGroup[];
+  waiting: WorkWaitingCard[];
   summary: WorkSummary;
   view: ProjectViewMode;
+  scope: ProjectScope;
   demoState: "ok" | "empty" | "error";
 } {
   const demoState = query.demoState ?? "ok";
   const view = query.view === "board" ? "board" : "list";
+  const scope: ProjectScope =
+    query.scope === "active" || query.scope === "mine" ? query.scope : "all";
   const all = WORK_PROJECT_FIXTURES;
   const leads = [...new Set(all.map((p) => p.lead))].sort();
 
@@ -65,9 +86,12 @@ export function selectWorkProjects(query: ProjectsQuery = {}): {
       selected: null,
       leads,
       stages: BOARD_STAGES,
-      board: BOARD_STAGES.map((stage) => ({ stage, projects: [] })),
+      board: BOARD_STAGES.map((stage) => ({ stage, label: projectStageLabel(stage), projects: [] })),
+      groups: [],
+      waiting: [],
       summary: emptySummary(),
       view,
+      scope,
       demoState,
     };
   }
@@ -79,9 +103,12 @@ export function selectWorkProjects(query: ProjectsQuery = {}): {
       selected: null,
       leads,
       stages: BOARD_STAGES,
-      board: BOARD_STAGES.map((stage) => ({ stage, projects: [] })),
+      board: BOARD_STAGES.map((stage) => ({ stage, label: projectStageLabel(stage), projects: [] })),
+      groups: [],
+      waiting: [],
       summary: emptySummary(),
       view,
+      scope,
       demoState,
     };
   }
@@ -92,16 +119,27 @@ export function selectWorkProjects(query: ProjectsQuery = {}): {
   const filtered = all.filter((project) => {
     if (stage && project.stage !== stage) return false;
     if (lead && project.lead !== lead) return false;
+    if (scope === "active" && project.stage !== "Active") return false;
+    if (scope === "mine" && !project.mine) return false;
     return true;
   });
 
-  const selectedId = query.selectedId ?? filtered[0]?.id ?? null;
-  const selected = filtered.find((p) => p.id === selectedId) ?? filtered[0] ?? null;
+  const selectedId = query.selectedId ?? null;
+  const selected = selectedId
+    ? (filtered.find((p) => p.id === selectedId) ?? null)
+    : null;
 
   const board = BOARD_STAGES.map((s) => ({
     stage: s,
+    label: projectStageLabel(s),
     projects: filtered.filter((p) => p.stage === s),
   }));
+
+  const groups = LIST_STAGES.map((s) => ({
+    stage: s,
+    label: projectStageLabel(s),
+    projects: filtered.filter((p) => p.stage === s),
+  })).filter((g) => g.projects.length > 0);
 
   const unitCount = all.reduce((sum, p) => sum + p.units, 0);
 
@@ -112,6 +150,8 @@ export function selectWorkProjects(query: ProjectsQuery = {}): {
     leads,
     stages: BOARD_STAGES,
     board,
+    groups,
+    waiting: WORK_WAITING_CARD_FIXTURES,
     summary: {
       projectCount: all.length,
       unitCount,
@@ -121,6 +161,7 @@ export function selectWorkProjects(query: ProjectsQuery = {}): {
       tasksDueThisWeek: WORK_SUMMARY_FIXTURE.tasksDueThisWeek,
     },
     view,
+    scope,
     demoState,
   };
 }
@@ -140,8 +181,10 @@ export function taskBucket(task: WorkTaskFixture, today: string): TaskBucket {
   if (task.state === "done") return "done";
   if (!task.due) return "later";
   if (task.due < today) return "overdue";
-  const endOfWeek = addDays(today, 7);
-  if (task.due <= endOfWeek) return "this_week";
+  const endOfThisWeek = addDays(today, 7);
+  if (task.due <= endOfThisWeek) return "this_week";
+  const endOfNextWeek = addDays(today, 14);
+  if (task.due <= endOfNextWeek) return "next_week";
   return "later";
 }
 
@@ -157,6 +200,17 @@ export function formatDueLabel(iso: string | null): string {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
+export function formatDueLong(iso: string | null): string {
+  if (!iso) return "—";
+  const date = new Date(`${iso}T12:00:00Z`);
+  return date.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 export function readinessLabel(readiness: TaskReadiness): string {
   switch (readiness) {
     case "ready":
@@ -168,6 +222,12 @@ export function readinessLabel(readiness: TaskReadiness): string {
     case "blocked_oq":
       return "Blocked by OQ";
   }
+}
+
+/** Clamp and validate fictional progress for rings / tests. */
+export function clampProgress(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(100, Math.max(0, Math.round(value)));
 }
 
 /** Load tasks for the Work → Tasks page. Uses WORK_TASK_FIXTURES (+ app-only fields). */
@@ -224,8 +284,8 @@ export function selectWorkTasks(query: TasksQuery = {}): {
     return true;
   });
 
-  // Keep overdue → this week → later order for open tabs; done is flat
-  const bucketOrder: TaskBucket[] = tab === "done" ? ["done"] : ["overdue", "this_week", "later"];
+  const bucketOrder: TaskBucket[] =
+    tab === "done" ? ["done"] : ["overdue", "this_week", "next_week", "later"];
   const groups = bucketOrder
     .map((bucket) => ({
       bucket,
@@ -265,6 +325,8 @@ function bucketLabel(bucket: TaskBucket): string {
       return "Overdue";
     case "this_week":
       return "This week";
+    case "next_week":
+      return "Next week";
     case "later":
       return "Later";
     case "done":
@@ -272,7 +334,26 @@ function bucketLabel(bucket: TaskBucket): string {
   }
 }
 
+/** Resolve a project by id or slug for /projects/[id]. */
+export function findWorkProject(idOrSlug: string): WorkProjectFixture | null {
+  return (
+    WORK_PROJECT_FIXTURES.find((p) => p.id === idOrSlug || p.slug === idOrSlug) ?? null
+  );
+}
+
+/** Resolve a task by id for /tasks/[id]. */
+export function findWorkTask(id: string): WorkTaskFixture | null {
+  return WORK_TASK_FIXTURES.find((t) => t.id === id) ?? null;
+}
+
+/** Linked open/done tasks for a project detail Overview. */
+export function selectProjectTasks(projectId: string): WorkTaskFixture[] {
+  return WORK_TASK_FIXTURES.filter((t) => t.projectId === projectId);
+}
+
 /** Sidebar badge: open tasks assigned to the demo steward. */
 export function selectTasksNavCount(): number {
   return WORK_TASK_FIXTURES.filter((t) => t.state === "open" && t.assignedToMe).length;
 }
+
+export { projectStageLabel };

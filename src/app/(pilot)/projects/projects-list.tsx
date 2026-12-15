@@ -1,68 +1,71 @@
-import Link from "next/link";
-import { Table, TableBody, TableHead, TableRow } from "@/components/v2";
-import type { WorkProjectFixture } from "@/lib/v2/work-page-fixtures";
-import { StagePill } from "./stage-pill";
-
-function numClass(value: number, warn = false): string {
-  if (value === 0) return "v2-num muted";
-  if (warn) return "v2-num warn";
-  return "v2-num ink";
-}
+import { List, ListColumns, ListGroup, ListRow } from "@/components/v2";
+import { projectStageLabel, type ProjectStageGroup } from "@/lib/v2/select-work";
+import { ProgressRing } from "./progress-ring";
+import { StageStatusIcon } from "./stage-status-icon";
 
 export function ProjectsList({
-  projects,
+  groups,
   selectedId,
-  queryBase,
 }: {
-  projects: WorkProjectFixture[];
+  groups: ProjectStageGroup[];
   selectedId: string | null;
-  queryBase: Record<string, string>;
 }) {
   return (
-    <div className="v2-card" data-testid="projects-list">
-      <Table>
-        <TableHead>
-          <tr>
-            <th>Project</th>
-            <th>Stage</th>
-            <th>Lead</th>
-            <th className="v2-num">Units</th>
-            <th className="v2-num">Proposed</th>
-            <th className="v2-num">Open questions</th>
-            <th className="v2-num">Open tasks</th>
-            <th className="v2-num">In triage</th>
-            <th>Last capture</th>
-          </tr>
-        </TableHead>
-        <TableBody>
-          {projects.map((project) => {
-            const params = new URLSearchParams({ ...queryBase, selected: project.id });
-            const href = `/projects?${params.toString()}`;
-            const selected = project.id === selectedId;
-            return (
-              <TableRow key={project.id} selected={selected}>
-                <td className="t">
-                  <Link href={href} className="v2-ink" style={{ textDecoration: "none", fontWeight: 600 }}>
-                    {project.name}
-                  </Link>
-                </td>
-                <td>
-                  <StagePill stage={project.stage} />
-                </td>
-                <td>{project.lead}</td>
-                <td className={numClass(project.units)}>{project.units}</td>
-                <td className={numClass(project.proposed, true)}>{project.proposed}</td>
-                <td className={numClass(project.openQuestions)}>{project.openQuestions}</td>
-                <td className="v2-num">{project.openTasks}</td>
-                <td className={`${numClass(project.inTriage)}${project.inTriage > 0 ? " strong" : ""}`}>
-                  {project.inTriage}
-                </td>
-                <td className="v2-muted">{project.lastCapture}</td>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+    <div data-testid="projects-list">
+      <ListColumns className="work-list-colh">
+        <span style={{ width: 14 }} />
+        <span className="work-col-name">Name</span>
+        <span className="work-col-lead">Lead</span>
+        <span className="work-col-date">Last capture</span>
+        <span className="work-col-progress">Progress</span>
+      </ListColumns>
+      <List>
+        {groups.map((group) => (
+          <ListGroup
+            key={group.stage}
+            title={
+              <>
+                <StageStatusIcon stage={group.stage} />
+                <span>{group.label}</span>
+              </>
+            }
+            count={group.projects.length}
+          >
+            {group.projects.map((project) => {
+              const href = `/projects/${encodeURIComponent(project.id)}`;
+              const selected = project.id === selectedId;
+              return (
+                <ListRow key={project.id} href={href} selected={selected} className="work-project-row">
+                  <StageStatusIcon stage={project.stage} />
+                  <span className="work-row-main">
+                    <span className="work-row-title">{project.name}</span>
+                    <span className="work-row-meta">
+                      {project.id.split(".").pop() ?? project.slug}
+                      {" · "}
+                      {projectStageLabel(project.stage)}
+                      {" · "}
+                      {project.lead}
+                    </span>
+                    {project.inTriage > 0 ? (
+                      <span className="work-triage-lab">{project.inTriage} in triage</span>
+                    ) : null}
+                  </span>
+                  <span className="work-col-lead work-row-lead">
+                    <span className="work-av" aria-hidden="true">
+                      {project.leadInitials}
+                    </span>
+                    <span className="work-lead-name">{project.lead}</span>
+                  </span>
+                  <span className="work-col-date work-row-date">{project.lastCaptureDate}</span>
+                  <span className="work-col-progress work-row-progress">
+                    <ProgressRing value={project.progressPercent} />
+                  </span>
+                </ListRow>
+              );
+            })}
+          </ListGroup>
+        ))}
+      </List>
     </div>
   );
 }
