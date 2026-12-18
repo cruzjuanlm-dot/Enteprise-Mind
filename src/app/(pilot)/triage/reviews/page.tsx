@@ -3,14 +3,16 @@ import { cookies } from "next/headers";
 import { RefreshWhilePending } from "@/components/refresh";
 import { ErrorState, PageHeader } from "@/components/v2";
 import { TriageTabs } from "@/components/v2/triage-tabs";
-import { canIngest, canReviewUnit } from "@/lib/authz";
+import { canIngest } from "@/lib/authz";
 import { deskSnapshot } from "@/lib/desk/store";
 import { captureQueue } from "@/lib/hearthline-fixtures";
 import { errorText } from "@/lib/present";
 import { getContext } from "@/lib/session";
+import { sampleReviewChangeRequests } from "@/lib/v2/review-fixtures";
 import { sampleTriageCandidates } from "@/lib/v2/triage-fixtures";
 import { changeRequestLabel, displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
 import { ReviewsPanel } from "../_components/reviews-panel";
+import "./reviews-v4.css";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +28,7 @@ export default async function ReviewPage({
   const workspaceMode = displayMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
   const crLabel = changeRequestLabel(workspaceMode);
   const candidateCount = sampleTriageCandidates().length + captureQueue().length;
+  const sampleCount = sampleReviewChangeRequests().length;
 
   try {
     const { actor, repo } = await getContext();
@@ -40,25 +43,24 @@ export default async function ReviewPage({
     if (!actor) {
       const deskProposed = deskSnapshot().proposals.filter((proposal) => proposal.status === "proposed");
       return (
-        <main>
+        <main className="rev-page">
           <PageHeader
-            title="Triage & conflicts"
+            title="Reviews"
             description={
               <>
-                Reviews tab · sample queue. <Link href="/login">Sign in</Link> to accept or reject live proposals.
+                Open a {crLabel.toLowerCase()} to review Overview, Guide and Diff.{" "}
+                <Link href="/login">Sign in</Link> to accept or reject live proposals.
               </>
             }
           />
-          <TriageTabs active="reviews" candidateCount={candidateCount} reviewCount={deskProposed.length} />
+          <TriageTabs active="reviews" candidateCount={candidateCount} reviewCount={deskProposed.length || sampleCount} />
           <ReviewsPanel
             units={[]}
             deskProposals={deskProposed}
             projectName={() => null}
-            canReviewSelected={false}
             crLabel={crLabel}
             state="proposed"
             pendingExtraction={false}
-            selectedProposalId={params.proposal}
           />
         </main>
       );
@@ -74,24 +76,26 @@ export default async function ReviewPage({
       state === "rejected" ? proposal.status === "rejected" : proposal.status === "proposed",
     );
     const pending = jobs.some((job) => job.status === "received" || job.status === "stored" || job.status === "extracting");
-    const selected = units.find((unit) => unit.id === params.unit) ?? units[0] ?? null;
     const projectName = (projectId: string | null) => projects.find((project) => project.id === projectId)?.name ?? null;
     const canSubmit = actor.memberships.some((membership) => canIngest(actor, membership.tenantId));
 
     return (
-      <main>
+      <main className="rev-page">
         <RefreshWhilePending pending={pending} />
         <PageHeader
-          title="Triage & conflicts"
+          title="Reviews"
           description={
             <>
-              Reviews tab · proposed units stay out of shared context until you accept or reject them. Job status stays on{" "}
-              <Link href="/jobs">Jobs</Link>.
+              {crLabel}s waiting for Overview / Guide / Diff review. Job status stays on <Link href="/jobs">Jobs</Link>.
               {!canSubmit ? " This role may be read-only for ingest." : null}
             </>
           }
         />
-        <TriageTabs active="reviews" candidateCount={candidateCount} reviewCount={units.length + deskProposals.length} />
+        <TriageTabs
+          active="reviews"
+          candidateCount={candidateCount}
+          reviewCount={units.length + deskProposals.length || sampleCount}
+        />
 
         {notice ? (
           <p className="v2-notice" data-tone="danger" role="alert">
@@ -115,7 +119,6 @@ export default async function ReviewPage({
           selectedUnitId={params.unit}
           selectedProposalId={params.proposal}
           projectName={projectName}
-          canReviewSelected={Boolean(selected && state === "proposed" && canReviewUnit(actor, selected))}
           crLabel={crLabel}
           state={state}
           pendingExtraction={pending}
@@ -124,7 +127,7 @@ export default async function ReviewPage({
     );
   } catch {
     return (
-      <main>
+      <main className="rev-page">
         <PageHeader title="Reviews" description="Accept or reject proposed units." />
         <ErrorState title="Reviews could not load" retryHref="/triage/reviews">
           <p>
