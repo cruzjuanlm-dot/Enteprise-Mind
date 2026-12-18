@@ -1,6 +1,19 @@
 import { DOMAINS } from "@/lib/frontmatter";
 import type { OntologyDeclaration, SeedEntity, SeedRelationship } from "@/lib/ontology";
 import { ENTITY_LABEL, type EntityType } from "@/lib/ontology";
+import { layoutGraph } from "./graph-layout";
+import type {
+  EntityColorKey,
+  GraphEdge,
+  GraphNode,
+  OntologyGraphModel,
+  OntologyProposal,
+  OntologyTypeRow,
+} from "./ontology-ui";
+
+export type { EntityColorKey, GraphEdge, GraphNode, OntologyGraphModel, OntologyProposal, OntologyTypeRow };
+export type { NodeCardModel } from "./ontology-ui";
+export { entityColorVar, buildNodeCard } from "./ontology-ui";
 
 export type OntologyGroupId = "people" | "systems" | "language" | "work" | "schema";
 
@@ -14,79 +27,63 @@ export type OntologyNavItem = {
   kind: "entities" | "domains" | "schema";
 };
 
-export type OntologyProposal = {
-  id: string;
-  kind: "Add entity" | "Update entity";
-  title: string;
-  summary: string;
-  entityId: string;
-  entityType: EntityType;
-  color: string;
-};
-
-export type GraphNode = {
-  id: string;
-  label: string;
-  type: string;
-  color: string;
-  fill: string;
-  proposed: boolean;
-  x: number;
-  y: number;
-};
-
-export type GraphEdge = {
-  id: string;
-  from: string;
-  to: string;
-  label: string;
-  dashed: boolean;
-};
-
-const TYPE_COLOR: Partial<Record<EntityType, string>> = {
-  person_role: "#475569",
-  system: "#1B3B6F",
-  environment: "#334155",
-  data_source: "#0F766E",
-  table_schema: "#0F766E",
-  integration: "#1B3B6F",
-  workflow: "#7A4B00",
-  project: "#8A5A12",
-  requirement: "#9A3412",
-  use_case: "#9A3412",
-  test_case: "#475569",
-  milestone: "#8A5A12",
-  decision: "#1B3B6F",
-  action_item: "#475569",
-};
-
-const TYPE_FILL: Partial<Record<EntityType, string>> = {
-  person_role: "#EEF1F5",
-  system: "#EAF0F8",
-  environment: "#EEF1F5",
-  data_source: "#E6F4F2",
-  table_schema: "#E6F4F2",
-  integration: "#EAF0F8",
-  workflow: "#FFF4D6",
-  project: "#FBF3E4",
-  requirement: "#FFEDE3",
-  use_case: "#FFEDE3",
-  test_case: "#EEF1F5",
-  milestone: "#FBF3E4",
-  decision: "#EAF0F8",
-  action_item: "#EEF1F5",
-};
-
 const PEOPLE: EntityType[] = ["person_role", "action_item"];
 const SYSTEMS: EntityType[] = ["system", "environment", "data_source", "table_schema", "integration"];
 const WORK: EntityType[] = ["project", "requirement", "use_case", "test_case", "milestone", "decision", "workflow"];
 
+const COLOR_HEX: Record<EntityColorKey, string> = {
+  role: "#5e6ad2",
+  team: "#0f8fa8",
+  system: "#b7790f",
+  data: "#2f8a4c",
+  term: "#7d8189",
+  unit: "#d64545",
+};
+
+const COLOR_FILL: Record<EntityColorKey, string> = {
+  role: "rgba(94, 106, 210, 0.14)",
+  team: "rgba(15, 143, 168, 0.14)",
+  system: "rgba(183, 121, 15, 0.14)",
+  data: "rgba(47, 138, 76, 0.14)",
+  term: "rgba(125, 129, 137, 0.14)",
+  unit: "rgba(214, 69, 69, 0.14)",
+};
+
+const GRAPH_WIDTH = 870;
+const GRAPH_HEIGHT = 790;
+
+export function entityColorKey(type: string): EntityColorKey {
+  switch (type as EntityType) {
+    case "person_role":
+      return "role";
+    case "project":
+      return "team";
+    case "system":
+    case "environment":
+    case "integration":
+      return "system";
+    case "data_source":
+    case "table_schema":
+      return "data";
+    case "workflow":
+    case "requirement":
+    case "use_case":
+    case "test_case":
+    case "milestone":
+    case "decision":
+    case "action_item":
+      return "unit";
+    default:
+      return "term";
+  }
+}
+
 export function entityTypeColor(type: string): string {
-  return TYPE_COLOR[type as EntityType] ?? "#475569";
+  return COLOR_HEX[entityColorKey(type)];
 }
 
 export function entityTypeFill(type: string): string {
-  return TYPE_FILL[type as EntityType] ?? "#EEF1F5";
+  return COLOR_FILL[entityColorKey(type)];
 }
 
 export function buildOntologyNav(
@@ -127,7 +124,7 @@ export function buildOntologyNav(
       id: "domains",
       group: "language",
       label: "Value-flow domains",
-      color: "#9A3412",
+      color: entityTypeColor("term"),
       count: DOMAINS.length,
       entityTypes: [],
       kind: "domains",
@@ -145,7 +142,7 @@ export function buildOntologyNav(
       id: "relationship-types",
       group: "schema",
       label: "Relationship types",
-      color: "#475569",
+      color: entityTypeColor("term"),
       count: relationshipTypeCount,
       entityTypes: [],
       kind: "schema",
@@ -154,13 +151,63 @@ export function buildOntologyNav(
       id: "relationships-yaml",
       group: "schema",
       label: "relationships.yaml",
-      color: "#475569",
+      color: entityTypeColor("term"),
       count: declarations.length,
       entityTypes: [],
       kind: "schema",
     },
   ];
   return items;
+}
+
+/** Left-rail type rows for the v4 ontology screen (G3). */
+export function buildOntologyTypeRows(entities: SeedEntity[]): OntologyTypeRow[] {
+  const byType = countByType(entities);
+  const sum = (types: EntityType[]) => types.reduce((n, type) => n + (byType.get(type) ?? 0), 0);
+  return [
+    {
+      id: "roles",
+      label: "Roles",
+      colorKey: "role",
+      count: sum(["person_role"]),
+      entityTypes: ["person_role"],
+    },
+    {
+      id: "projects",
+      label: "Projects",
+      colorKey: "team",
+      count: sum(["project"]),
+      entityTypes: ["project"],
+    },
+    {
+      id: "systems",
+      label: "Systems",
+      colorKey: "system",
+      count: sum(["system", "environment", "integration"]),
+      entityTypes: ["system", "environment", "integration"],
+    },
+    {
+      id: "data",
+      label: "Data sources",
+      colorKey: "data",
+      count: sum(["data_source", "table_schema"]),
+      entityTypes: ["data_source", "table_schema"],
+    },
+    {
+      id: "terms",
+      label: "Domains",
+      colorKey: "term",
+      count: DOMAINS.length,
+      entityTypes: [],
+    },
+    {
+      id: "units",
+      label: "Work entities",
+      colorKey: "unit",
+      count: sum(["workflow", "requirement", "use_case", "test_case", "milestone", "decision", "action_item"]),
+      entityTypes: ["workflow", "requirement", "use_case", "test_case", "milestone", "decision", "action_item"],
+    },
+  ];
 }
 
 export function groupLabel(group: OntologyGroupId): string {
@@ -187,25 +234,120 @@ export function entitiesForNav(entities: SeedEntity[], item: OntologyNavItem): S
   return entities.filter((entity) => item.entityTypes.includes(entity.type)).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Proposed ontology changes derived from seed/status — no write path in this PR. */
+/** Proposed ontology changes derived from seed/status — write path is flag F9. */
 export function proposedOntologyChanges(entities: SeedEntity[]): OntologyProposal[] {
   return entities
-    .filter((entity) => String(entity.status ?? entity.state ?? "").toLowerCase() === "proposed")
-    .map((entity) => ({
-      id: `proposal-${entity.id}`,
-      kind: "Add entity" as const,
-      title: `New ${ENTITY_LABEL[entity.type].toLowerCase()} \`${shortId(entity.id)}\``,
-      summary: entity.summary || `${ENTITY_LABEL[entity.type]} waiting for steward confirmation.`,
-      entityId: entity.id,
-      entityType: entity.type,
-      color: entityTypeColor(entity.type),
-    }));
+    .filter((entity) => isSuggestedEntity(entity))
+    .map((entity) => {
+      const typeLabel = ENTITY_LABEL[entity.type];
+      return {
+        id: `proposal-${entity.id}`,
+        kind: "Add entity" as const,
+        actionLabel: `Add ${typeLabel.toLowerCase()}`,
+        title: `New ${typeLabel.toLowerCase()} \`${shortId(entity.id)}\``,
+        summary: entity.summary || `${typeLabel} waiting for steward confirmation.`,
+        entityId: entity.id,
+        entityType: entity.type,
+        color: entityTypeColor(entity.type),
+        colorKey: entityColorKey(entity.type),
+        name: entity.name,
+      };
+    });
 }
 
 export function proposalOrderLabel(index: number, kind: OntologyProposal["kind"]): string {
   return `${index + 1} · ${kind}`;
 }
 
+export function isSuggestedEntity(entity: SeedEntity): boolean {
+  return String(entity.status ?? entity.state ?? "").toLowerCase() === "proposed";
+}
+
+/**
+ * Full ontology neighborhood for the Neo4j-style graph.
+ * Positions come from the deterministic layout helper.
+ */
+export function buildOntologyGraph(
+  entities: SeedEntity[],
+  relationships: SeedRelationship[],
+): OntologyGraphModel {
+  const suggestedIds = new Set(entities.filter(isSuggestedEntity).map((entity) => entity.id));
+
+  const degree = new Map<string, number>();
+  for (const rel of relationships) {
+    degree.set(rel.from, (degree.get(rel.from) ?? 0) + 1);
+    degree.set(rel.to, (degree.get(rel.to) ?? 0) + 1);
+  }
+
+  const preferred = [
+    ...entities.filter((entity) => suggestedIds.has(entity.id)),
+    ...entities.filter((entity) => (degree.get(entity.id) ?? 0) > 0),
+    ...entities,
+  ];
+  const picked: SeedEntity[] = [];
+  const seen = new Set<string>();
+  for (const entity of preferred) {
+    if (seen.has(entity.id)) continue;
+    seen.add(entity.id);
+    picked.push(entity);
+    if (picked.length >= 14) break;
+  }
+
+  if (picked.length === 0) {
+    return { nodes: [], edges: [], width: GRAPH_WIDTH, height: GRAPH_HEIGHT };
+  }
+
+  const nodeIds = new Set(picked.map((entity) => entity.id));
+  const edgeInputs = relationships
+    .filter((rel) => nodeIds.has(rel.from) && nodeIds.has(rel.to))
+    .map((rel) => ({ from: rel.from, to: rel.to }));
+
+  const positions = layoutGraph(
+    picked.map((entity) => ({ id: entity.id })),
+    edgeInputs,
+    { width: GRAPH_WIDTH, height: GRAPH_HEIGHT, seed: 0xf17ced01, iterations: 200, idealLength: 190, padding: 64 },
+  );
+  const byPos = new Map(positions.map((p) => [p.id, p]));
+
+  const nodes: GraphNode[] = picked.map((entity) => {
+    const suggested = suggestedIds.has(entity.id) || isSuggestedEntity(entity);
+    const colorKey = entityColorKey(entity.type);
+    const pos = byPos.get(entity.id) ?? { x: GRAPH_WIDTH / 2, y: GRAPH_HEIGHT / 2 };
+    return {
+      id: entity.id,
+      label: entity.name,
+      name: entity.name,
+      type: entity.type,
+      typeLabel: ENTITY_LABEL[entity.type],
+      color: entityTypeColor(entity.type),
+      colorKey,
+      fill: suggested ? entityTypeFill(entity.type) : entityTypeColor(entity.type),
+      proposed: suggested,
+      suggested,
+      summary: entity.summary,
+      x: pos.x,
+      y: pos.y,
+    };
+  });
+
+  const edges: GraphEdge[] = relationships
+    .filter((rel) => nodeIds.has(rel.from) && nodeIds.has(rel.to))
+    .map((rel) => {
+      const suggested = suggestedIds.has(rel.from) || suggestedIds.has(rel.to);
+      return {
+        id: rel.id,
+        from: rel.from,
+        to: rel.to,
+        label: humanizeEdgeLabel(rel.type),
+        dashed: suggested,
+        suggested,
+      };
+    });
+
+  return { nodes, edges, width: GRAPH_WIDTH, height: GRAPH_HEIGHT };
+}
+
+/** @deprecated Prefer `buildOntologyGraph`. Kept so older previews keep compiling. */
 export function buildGraphPreview(
   entities: SeedEntity[],
   relationships: SeedRelationship[],
@@ -226,7 +368,6 @@ export function buildGraphPreview(
     }
   }
 
-  // Prefer a compact neighborhood: focus + direct neighbors, capped for the SVG.
   const neighborhood = entities.filter((entity) => relatedIds.has(entity.id));
   const preferred = [
     ...neighborhood.filter((entity) => proposedIds.has(entity.id)),
@@ -247,29 +388,52 @@ export function buildGraphPreview(
     return { nodes: [], edges: [] };
   }
 
-  const layout = radialLayout(picked.length);
-  const nodes: GraphNode[] = picked.map((entity, index) => ({
-    id: entity.id,
-    label: shortId(entity.id),
-    type: entity.type,
-    color: entityTypeColor(entity.type),
-    fill: entityTypeFill(entity.type),
-    proposed: proposedIds.has(entity.id) || String(entity.status ?? "").toLowerCase() === "proposed",
-    x: layout[index]!.x,
-    y: layout[index]!.y,
-  }));
+  const edgeInputs = relationships
+    .filter((rel) => picked.some((e) => e.id === rel.from) && picked.some((e) => e.id === rel.to))
+    .map((rel) => ({ from: rel.from, to: rel.to }));
+  const positions = layoutGraph(
+    picked.map((entity) => ({ id: entity.id })),
+    edgeInputs,
+    { width: 490, height: 580, seed: 0xf17ced01, iterations: 80, padding: 40, idealLength: 120, nodeRadius: 20 },
+  );
+  const byPos = new Map(positions.map((p) => [p.id, p]));
+
+  const nodes: GraphNode[] = picked.map((entity) => {
+    const suggested = proposedIds.has(entity.id) || isSuggestedEntity(entity);
+    const colorKey = entityColorKey(entity.type);
+    const pos = byPos.get(entity.id) ?? { x: 245, y: 290 };
+    return {
+      id: entity.id,
+      label: shortId(entity.id),
+      name: entity.name,
+      type: entity.type,
+      typeLabel: ENTITY_LABEL[entity.type],
+      color: entityTypeColor(entity.type),
+      colorKey,
+      fill: suggested ? entityTypeFill(entity.type) : entityTypeColor(entity.type),
+      proposed: suggested,
+      suggested,
+      summary: entity.summary,
+      x: pos.x,
+      y: pos.y,
+    };
+  });
 
   const nodeIds = new Set(nodes.map((node) => node.id));
   const edges: GraphEdge[] = relationships
     .filter((rel) => nodeIds.has(rel.from) && nodeIds.has(rel.to))
     .slice(0, 8)
-    .map((rel) => ({
-      id: rel.id,
-      from: rel.from,
-      to: rel.to,
-      label: rel.type.toUpperCase(),
-      dashed: proposedIds.has(rel.from) || proposedIds.has(rel.to),
-    }));
+    .map((rel) => {
+      const suggested = proposedIds.has(rel.from) || proposedIds.has(rel.to);
+      return {
+        id: rel.id,
+        from: rel.from,
+        to: rel.to,
+        label: humanizeEdgeLabel(rel.type),
+        dashed: suggested,
+        suggested,
+      };
+    });
 
   return { nodes, edges };
 }
@@ -279,25 +443,14 @@ export function shortId(id: string): string {
   return parts[parts.length - 1] ?? id;
 }
 
+export function humanizeEdgeLabel(type: string): string {
+  return type.replace(/[_-]+/g, " ").trim();
+}
+
 function countByType(entities: SeedEntity[]): Map<string, number> {
   const map = new Map<string, number>();
   for (const entity of entities) {
     map.set(entity.type, (map.get(entity.type) ?? 0) + 1);
   }
   return map;
-}
-
-function radialLayout(count: number): { x: number; y: number }[] {
-  if (count === 0) return [];
-  if (count === 1) return [{ x: 245, y: 280 }];
-  const cx = 245;
-  const cy = 290;
-  const radius = count <= 4 ? 150 : 180;
-  return Array.from({ length: count }, (_, index) => {
-    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / count;
-    return {
-      x: cx + Math.cos(angle) * radius,
-      y: cy + Math.sin(angle) * radius,
-    };
-  });
 }

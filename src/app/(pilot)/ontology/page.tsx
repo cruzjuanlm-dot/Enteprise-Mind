@@ -1,21 +1,31 @@
 import { connection } from "next/server";
-import { Button, ErrorState, PageHeader } from "@/components/v2";
+import { ErrorState, PageHeader } from "@/components/v2";
 import { loadEntities } from "@/lib/entity-read";
 import { isPublicSupabaseConfigured } from "@/lib/env";
-import { loadDeclarations } from "@/lib/ontology";
-import { OntologyBrowser } from "./ontology-browser";
+import {
+  buildOntologyGraph,
+  buildOntologyTypeRows,
+  proposedOntologyChanges,
+} from "@/lib/v2/ontology-view";
+import { OntologyBrowser, type OntologyViewMode } from "./ontology-browser";
+import { ApplyChangesButton } from "./suggested-changes";
+import "./ontology-v4.css";
 
 export const metadata = {
   title: "Ontology · Flux",
   description: "Official names for systems, roles, and people every unit must resolve to.",
 };
 
-const RELATIONSHIP_TYPE_COUNT = 15;
+function parseView(value: string | undefined): OntologyViewMode | "suggested" {
+  if (value === "list") return "list";
+  if (value === "suggested") return "suggested";
+  return "graph";
+}
 
 export default async function OntologyPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; error?: string }>;
+  searchParams: Promise<{ type?: string; error?: string; view?: string }>;
 }) {
   const params = await searchParams;
   if (params.error === "1") {
@@ -33,31 +43,39 @@ export default async function OntologyPage({
   }
 
   try {
-    const declarations = loadDeclarations();
     if (isPublicSupabaseConfigured()) await connection();
     const data = await loadEntities();
+    const proposals = proposedOntologyChanges(data.entities);
+    const typeRows = buildOntologyTypeRows(data.entities);
+    const graph = buildOntologyGraph(data.entities, data.relationships);
+    const view = parseView(params.view);
+
+    const tabs = [
+      { id: "graph", label: "Graph", href: "/ontology", active: view === "graph" },
+      { id: "list", label: "List", href: "/ontology?view=list", active: view === "list" },
+      {
+        id: "suggested",
+        label: "Suggested",
+        href: "/ontology?view=suggested",
+        count: proposals.length,
+        active: view === "suggested",
+      },
+    ];
 
     return (
-      <main>
+      <main className="onto-page">
         <PageHeader
           title="Ontology"
-          description="The entities, people and terms every unit must resolve to. Changes are previewed here before they become a draft PR."
-          actions={
-            <Button href="#relationships-yaml" variant="secondary">
-              <svg className="v2-ic" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-              </svg>
-              relationships.yaml
-            </Button>
-          }
+          actions={proposals.length > 0 ? <ApplyChangesButton count={proposals.length} /> : undefined}
+          tabs={tabs}
         />
         {data.note ? <p className="v2-notice">{data.note}</p> : null}
         <OntologyBrowser
-          entities={data.entities}
-          relationships={data.relationships}
-          declarations={declarations}
-          selectedId={params.type ?? null}
-          relationshipTypeCount={RELATIONSHIP_TYPE_COUNT}
+          graph={graph}
+          proposals={proposals}
+          typeRows={typeRows}
+          view={view === "suggested" ? "graph" : view}
+          mode={view}
         />
       </main>
     );
