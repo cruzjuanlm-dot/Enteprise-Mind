@@ -1,17 +1,17 @@
 import Link from "next/link";
 import {
-  Card,
+  Button,
   EmptyState,
   ErrorState,
+  List,
+  ListColumns,
+  ListRow,
   PageHeader,
-  Table,
-  TableBody,
-  TableHead,
-  TableRow,
 } from "@/components/v2";
 import { entityNames, listUnits } from "@/lib/catalog";
 import { loadSeedEntities } from "@/lib/ontology";
-import { buildRegisterRows } from "@/lib/v2/register-view";
+import { buildRegisterRows, type RegisterRow } from "@/lib/v2/register-view";
+import "./register-v4.css";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,92 @@ export const metadata = {
   title: "Register · Flux",
   description: "Working view of systems of record touched by knowledge units.",
 };
+
+const CONNECT_TIP = "Connecting systems is not available yet";
+
+function PlusIcon() {
+  return (
+    <svg className="v2-ic" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <path d="M8 3v10M3 8h10" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ConnectedMark() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+      <circle cx="7" cy="7" r="6" fill="#2f8a4c" />
+      <path
+        d="M4.3 7.2l1.8 1.8 3.6-3.8"
+        stroke="#fff"
+        strokeWidth="1.5"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ConnectionCell({ row }: { row: RegisterRow }) {
+  if (row.connection === "connected") {
+    return (
+      <span className="reg-conn-ok">
+        <ConnectedMark />
+        <span>Connected</span>
+      </span>
+    );
+  }
+
+  return (
+    <>
+      <span className="reg-conn-miss">Not connected</span>
+      <span className="reg-connect-wrap">
+        <button type="button" className="v2-btn reg-connect" aria-disabled="true" title={CONNECT_TIP}>
+          Connect
+        </button>
+        <span className="reg-tip" role="tooltip">
+          {CONNECT_TIP}
+        </span>
+      </span>
+    </>
+  );
+}
+
+function RegisterList({ rows }: { rows: RegisterRow[] }) {
+  return (
+    <List>
+      <ListColumns className="reg-colh">
+        <span className="reg-c-system">System</span>
+        <span className="reg-c-used">Used for</span>
+        <span className="reg-c-owner">Owner</span>
+        <span className="reg-c-units">Units</span>
+        <span className="reg-c-conn">Connection</span>
+      </ListColumns>
+      {rows.map((row) => {
+        const href = `/ontology?type=system#${encodeURIComponent(row.systemId)}`;
+        return (
+          <ListRow key={row.systemId} className="reg-row">
+            <span className="reg-name-wrap">
+              <Link href={href} className="reg-name">
+                {row.name}
+              </Link>
+              <span className="reg-row-meta">
+                {row.usedFor} · {row.owner} · {row.unitCount}
+              </span>
+            </span>
+            <span className="reg-used">{row.usedFor}</span>
+            <span className="reg-owner">{row.owner}</span>
+            <span className="reg-units">{row.unitCount}</span>
+            <span className="reg-conn">
+              <ConnectionCell row={row} />
+            </span>
+          </ListRow>
+        );
+      })}
+    </List>
+  );
+}
 
 export default async function RegisterPage({
   searchParams,
@@ -29,10 +115,7 @@ export default async function RegisterPage({
   if (params.error === "1") {
     return (
       <main>
-        <PageHeader
-          title="Register"
-          description="Systems of record for the Hearthline workspace. Ontology holds official names; Register shows what units touch."
-        />
+        <PageHeader title="Register" />
         <ErrorState title="Register could not be loaded" retryHref="/register">
           <p>Retry once the knowledge working tree and ontology seed are available.</p>
         </ErrorState>
@@ -45,16 +128,34 @@ export default async function RegisterPage({
     const systems = loadSeedEntities().filter((entity) => entity.type === "system");
     const units = await listUnits();
     const rows = buildRegisterRows(systems, units, names);
+    const notConnected = rows.filter((row) => row.connection === "not_connected").length;
 
     return (
       <main>
         <PageHeader
           title="Register"
-          description="Working view of systems of record — owners, unit counts, and open items. Official names stay on Ontology."
+          tabs={[
+            {
+              id: "all",
+              label: "All systems",
+              href: "/register",
+              active: true,
+              count: rows.length,
+            },
+            {
+              id: "open",
+              label: "Not connected",
+              href: "/register",
+              active: false,
+              count: notConnected,
+            },
+          ]}
+          viewBar={<span className="reg-vb-note">Flux reads names and settings, never business data.</span>}
           actions={
-            <Link href="/ontology?type=system" className="v2-btn">
-              Open Ontology systems
-            </Link>
+            <Button variant="secondary" disabled title={CONNECT_TIP}>
+              <PlusIcon />
+              Add system
+            </Button>
           }
         />
         {rows.length === 0 ? (
@@ -65,55 +166,14 @@ export default async function RegisterPage({
             </p>
           </EmptyState>
         ) : (
-          <Card>
-            <Table>
-              <TableHead>
-                <tr>
-                  <th scope="col">System</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Owners</th>
-                  <th scope="col">Units</th>
-                  <th scope="col">Open items</th>
-                </tr>
-              </TableHead>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.systemId}>
-                    <td>
-                      <Link href={`/ontology?type=system#${encodeURIComponent(row.systemId)}`} className="v2-ink" style={{ fontWeight: 600, textDecoration: "none" }}>
-                        {row.name}
-                      </Link>
-                      <div className="v2-id" style={{ marginTop: 4 }}>
-                        {row.systemId}
-                      </div>
-                      <div className="v2-muted" style={{ fontSize: 12, marginTop: 4, maxWidth: "42ch" }}>
-                        {row.summary}
-                      </div>
-                    </td>
-                    <td>{row.status}</td>
-                    <td>{row.owners.length ? row.owners.join(", ") : <span className="v2-muted">—</span>}</td>
-                    <td className="v2-id">{row.unitCount}</td>
-                    <td>
-                      {row.openCount === 0 ? (
-                        <span className="v2-muted">0</span>
-                      ) : (
-                        <Link href={`/knowledge-units?status=Proposed`} className="v2-id">
-                          {row.openCount}
-                        </Link>
-                      )}
-                    </td>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Card>
+          <RegisterList rows={rows} />
         )}
       </main>
     );
   } catch (error) {
     return (
       <main>
-        <PageHeader title="Register" description="Working view of systems of record." />
+        <PageHeader title="Register" />
         <ErrorState title="Register could not be loaded" retryHref="/register">
           <p>{error instanceof Error ? error.message : "Unknown error"}</p>
         </ErrorState>

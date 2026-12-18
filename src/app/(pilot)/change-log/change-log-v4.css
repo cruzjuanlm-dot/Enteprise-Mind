@@ -1,0 +1,102 @@
+/* Change log (H1) — route-local styles on v4 tokens. */
+
+.cl-vb-sp {
+  flex: 1;
+  min-width: 8px;
+}
+
+.cl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  height: 56px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.cl-ic {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  color: var(--accent);
+}
+
+.cl-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cl-title {
+  font: 500 13px/20px var(--font-sans);
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cl-detail {
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cl-meta {
+  flex: 0 0 auto;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.cl-view {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.cl-note {
+  padding: 12px 22px;
+  margin: 0;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+}
+
+.cl-feed-note {
+  padding: 8px 16px 0;
+  margin: 0;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+}
+
+@media (max-width: 767px) {
+  .cl-row {
+    min-height: 56px;
+    height: auto;
+    align-items: flex-start;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    flex-wrap: wrap;
+  }
+
+  .cl-meta {
+    order: 3;
+    width: 100%;
+    padding-left: 26px;
+  }
+
+  .cl-view {
+    margin-left: auto;
+  }
+
+  .cl-note {
+    padding: 12px 16px;
+  }
+}

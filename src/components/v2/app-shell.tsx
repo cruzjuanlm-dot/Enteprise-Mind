@@ -11,6 +11,7 @@ import {
   V2_NAV_SETTINGS,
   V2_NAV_TOP,
 } from "@/lib/v2/nav";
+import { STANDARD_LABEL, STANDARD_SYNC_LABEL } from "@/lib/v2/standard-version";
 import { changeRequestLabel, workspaceModeSubline, type WorkspaceMode } from "@/lib/v2/workspace-mode";
 import type { WaitingOnYouItem } from "@/lib/v2/waiting-on-you";
 import { AvatarMenu } from "./avatar-menu";
@@ -40,8 +41,8 @@ export function AppShell({
   workspaceName,
   workspaceMode,
   scopeNote = null,
-  standardLabel = "Standard 2.0.0",
-  syncLabel = "synced",
+  standardLabel = STANDARD_LABEL,
+  syncLabel = STANDARD_SYNC_LABEL,
   counts = {},
   waitingCount,
   waitingItems,

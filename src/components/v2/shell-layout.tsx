@@ -7,6 +7,7 @@ import { getContext } from "@/lib/session";
 import { selectTasksNavCount } from "@/lib/v2/select-work";
 import { sampleResolvedCount, sampleTriageCandidates } from "@/lib/v2/triage-fixtures";
 import { selectWaitingOnYou } from "@/lib/v2/waiting-on-you";
+import { STANDARD_LABEL, STANDARD_SYNC_LABEL } from "@/lib/v2/standard-version";
 import { displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
 import { AppShell } from "./app-shell";
 import { Skeleton } from "./skeleton";
@@ -52,8 +53,8 @@ export async function V2ShellLayout({
         workspaceName={workspaceName}
         workspaceMode={workspaceMode}
         scopeNote={scopeNote}
-        standardLabel="Standard 2.0.0"
-        syncLabel="synced"
+        standardLabel={STANDARD_LABEL}
+        syncLabel={STANDARD_SYNC_LABEL}
         counts={{
           tasks: selectTasksNavCount(),
           triage: triageCount,

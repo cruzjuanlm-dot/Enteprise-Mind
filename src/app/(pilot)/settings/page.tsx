@@ -1,13 +1,25 @@
-import { EmptyState, PageHeader } from "@/components/v2";
-import { IconSettings } from "@/components/v2/icons";
+import { cookies } from "next/headers";
+import { getContext } from "@/lib/session";
+import { displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
+import { SettingsSections } from "./settings-sections";
+import { SettingsShell } from "./settings-shell";
 
-export default function SettingsPage() {
+export const dynamic = "force-dynamic";
+
+export const metadata = { title: "Settings · Flux" };
+
+export default async function SettingsPage() {
+  const jar = await cookies();
+  const workspaceMode = displayMode(jar.get(WORKSPACE_MODE_COOKIE)?.value);
+  const { actor, repo } = await getContext();
+  const membership = actor?.memberships[0];
+  const tenant = membership ? await repo.getTenant(membership.tenantId) : null;
+  const workspaceName = tenant?.name ?? "Hearthline Instruments";
+  const includeAdmin = Boolean(actor);
+
   return (
-    <>
-      <PageHeader title="Settings" description="Workspace preferences arrive in a later Flux v4 slice." />
-      <EmptyState title="Settings arrive next" icon={<IconSettings />}>
-        <p>General, Approvals, and Privacy land in chunk 7. The sidebar link is live so navigation does not 404.</p>
-      </EmptyState>
-    </>
+    <SettingsShell includeAdmin={includeAdmin}>
+      <SettingsSections workspaceName={workspaceName} workspaceMode={workspaceMode} />
+    </SettingsShell>
   );
 }
