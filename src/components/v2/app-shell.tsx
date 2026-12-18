@@ -10,6 +10,8 @@ import {
   V2_NAV_GROUPS,
   V2_NAV_SETTINGS,
   V2_NAV_TOP,
+  type NavGroup,
+  type NavItem,
 } from "@/lib/v2/nav";
 import { STANDARD_LABEL, STANDARD_SYNC_LABEL } from "@/lib/v2/standard-version";
 import { changeRequestLabel, workspaceModeSubline, type WorkspaceMode } from "@/lib/v2/workspace-mode";
@@ -62,6 +64,9 @@ export function AppShell({
     /^\/(projects|knowledge-units|units|work|areas|sources)\/[^/]+/.test(pathname) ||
     pathname.startsWith("/triage/reviews/");
 
+  const workGroup = V2_NAV_GROUPS.find((group) => group.id === "work");
+  const otherGroups = V2_NAV_GROUPS.filter((group) => group.id !== "work");
+
   useEffect(() => {
     setDrawerOpen(false);
   }, [pathname, search]);
@@ -86,7 +91,7 @@ export function AppShell({
     return () => document.removeEventListener("keydown", onKey);
   }, [router]);
 
-  function renderNavItem(item: (typeof V2_NAV_TOP)[number], opts?: { sub?: boolean }) {
+  function renderNavItem(item: NavItem, opts?: { sub?: boolean }) {
     const Icon = navIconFor(item.href);
     const active = isNavActive(pathname, item.href, search);
     const count = item.countKey ? counts[item.countKey] : undefined;
@@ -102,6 +107,63 @@ export function AppShell({
         {item.label}
         {count != null && count > 0 ? <span className="v2-ct">{count}</span> : null}
       </Link>
+    );
+  }
+
+  function renderNavBranch(item: NavItem) {
+    if (!item.children?.length) return renderNavItem(item);
+
+    const ParentIcon = navIconFor(item.href);
+    const parentActive = isNavActive(pathname, item.href, search);
+    const parentCount = item.countKey ? counts[item.countKey] : undefined;
+    const childTriageActive = item.children.some(
+      (child) => child.href.startsWith("/triage") && isTriageSectionActive(pathname),
+    );
+
+    return (
+      <div key={`${item.href}-${item.label}`}>
+        <Link
+          href={item.href}
+          className={`v2-ni${parentActive ? " on" : ""}`}
+          aria-current={parentActive ? "page" : undefined}
+          onClick={() => setDrawerOpen(false)}
+        >
+          <ParentIcon />
+          {item.label}
+          {parentCount != null && parentCount > 0 ? <span className="v2-ct">{parentCount}</span> : null}
+        </Link>
+        {item.children.map((child) => {
+          const childActive =
+            child.href.startsWith("/triage") && childTriageActive
+              ? true
+              : isNavActive(pathname, child.href, search);
+          const count = child.countKey ? counts[child.countKey] : undefined;
+          return (
+            <Link
+              key={`${child.href}-${child.label}`}
+              href={child.href}
+              className={`v2-ni sub${childActive ? " on" : ""}`}
+              aria-current={childActive ? "page" : undefined}
+              onClick={() => setDrawerOpen(false)}
+            >
+              {child.label}
+              {count != null && count > 0 ? <span className="v2-ct">{count}</span> : null}
+            </Link>
+          );
+        })}
+      </div>
+    );
+  }
+
+  function renderGroup(group: NavGroup) {
+    return (
+      <section key={group.id}>
+        <div className="v2-grp">
+          {group.label}
+          <IconChevron className="v2-ic" />
+        </div>
+        {group.items.map((item) => renderNavBranch(item))}
+      </section>
     );
   }
 
@@ -146,42 +208,19 @@ export function AppShell({
             </div>
 
             <nav className="v2-nav" aria-label="Primary">
-              {V2_NAV_TOP.map((item) => {
-                if (item.children?.length) {
-                  const parentActive = isTriageSectionActive(pathname);
-                  const ParentIcon = navIconFor(item.href);
-                  const parentCount = item.countKey ? counts[item.countKey] : undefined;
-                  return (
-                    <div key={item.href}>
-                      <Link
-                        href={item.href}
-                        className={`v2-ni${parentActive ? " on" : ""}`}
-                        aria-current={parentActive && pathname === "/triage" && !search.includes("tab=resolved") ? "page" : undefined}
-                        onClick={() => setDrawerOpen(false)}
-                      >
-                        <ParentIcon />
-                        {item.label}
-                        {parentCount != null && parentCount > 0 ? <span className="v2-ct">{parentCount}</span> : null}
-                      </Link>
-                      {item.children.map((child) => renderNavItem(child, { sub: true }))}
-                    </div>
-                  );
-                }
-                return renderNavItem(item);
-              })}
-
-              {V2_NAV_GROUPS.map((group) => (
-                <section key={group.id}>
-                  <div className="v2-grp">
-                    {group.label}
-                    <IconChevron className="v2-ic" />
-                  </div>
-                  {group.items.map((item) => renderNavItem(item))}
-                </section>
-              ))}
+              {workGroup ? renderGroup(workGroup) : null}
+              {V2_NAV_TOP.map((item) => renderNavItem(item))}
+              {otherGroups.map((group) => renderGroup(group))}
             </nav>
 
             <div className="v2-side-foot">
+              <div className="v2-mcp-indicator" aria-label="MCP connections">
+                <span className="v2-mcp-dot" aria-hidden="true" />
+                <span className="v2-mcp-copy">
+                  <span className="v2-mcp-title">MCP · 3 connected</span>
+                  <span className="v2-mcp-sub">Claude · Cursor · ChatGPT</span>
+                </span>
+              </div>
               {renderNavItem(V2_NAV_SETTINGS)}
               <div className="v2-side-sync">
                 {standardLabel} · {syncLabel}

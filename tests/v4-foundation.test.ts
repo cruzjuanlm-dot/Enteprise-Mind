@@ -26,18 +26,19 @@ test("status mapping covers Linear icon kinds", () => {
   assert.equal(normalizeStatusKind("nope"), null);
 });
 
-test("v4 nav IA matches Work / Context / History with nested Triage", () => {
+test("v4 nav IA matches Work first, Capture mid-rail, Triage under Knowledge units", () => {
   assert.deepEqual(
     V2_NAV_TOP.map((item) => item.label),
-    ["Triage", "Capture"],
+    ["Capture"],
   );
   assert.deepEqual(
     V2_NAV_GROUPS.map((group) => group.id),
     ["work", "context", "history"],
   );
+  const ku = V2_NAV_GROUPS.find((g) => g.id === "context")!.items.find((i) => i.href === "/knowledge-units");
+  assert.deepEqual(ku?.children?.map((c) => c.label), ["Triage"]);
   assert.equal(isTriageSectionActive("/triage/reviews"), true);
-  assert.equal(isNavActive("/triage/reviews", "/triage"), false);
-  assert.equal(isNavActive("/triage/reviews", "/triage/reviews"), true);
+  assert.equal(isNavActive("/triage/reviews", "/triage"), true);
   assert.deepEqual(
     V2_BOTTOM_BAR.map((item) => item.href),
     ["/triage", "/projects", "/knowledge-units", "/search", "/capture"],

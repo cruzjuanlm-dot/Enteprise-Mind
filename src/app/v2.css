@@ -528,6 +528,39 @@ textarea:focus-visible,
   color: var(--text-2);
 }
 
+.v2-mcp-indicator {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 6px;
+  padding: 8px 8px 6px;
+  border-radius: var(--r);
+  color: var(--text-2);
+}
+.v2-mcp-dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 4px;
+  border-radius: 50%;
+  background: #16a34a;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+}
+.v2-mcp-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.v2-mcp-title {
+  font: 500 12px/1.3 var(--font-sans);
+  color: var(--text-1);
+}
+.v2-mcp-sub {
+  font: 400 11px/1.3 var(--font-sans);
+  color: var(--text-2);
+}
+
 .v2-drawer-backdrop { display: none; }
 
 /* —— Buttons / chips / cards —— */
