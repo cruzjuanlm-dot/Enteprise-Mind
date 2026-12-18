@@ -1,0 +1,283 @@
+/* Capture page — route-local styles on v4 tokens (D1, D2). */
+
+.cap-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.cap-intake {
+  display: flex;
+  gap: 12px;
+  padding: 24px 32px 0;
+}
+
+.cap-box {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #fff;
+}
+
+.cap-box.is-drop {
+  border-style: dashed;
+  border-color: var(--border-control);
+}
+
+.cap-box-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 14px/20px var(--font-sans);
+  color: var(--text-1);
+}
+
+.cap-box-title .v2-ic {
+  width: 14px;
+  height: 14px;
+  color: var(--icon);
+  flex: none;
+}
+
+.cap-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cap-row .v2-input,
+.cap-row .v2-select {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+}
+
+.cap-box .v2-btn {
+  height: 32px;
+  flex: none;
+}
+
+.cap-drop-hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  font: 400 13px/20px var(--font-sans);
+  color: var(--text-2);
+}
+
+.cap-drop-hint button {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  font: 500 13px/20px var(--font-sans);
+  color: var(--accent-text, var(--accent));
+  cursor: pointer;
+}
+
+.cap-drop-hint button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.cap-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.cap-meta .v2-flabel {
+  margin-bottom: 4px;
+}
+
+.cap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  align-items: end;
+}
+
+.cap-privacy {
+  padding: 12px 32px 8px;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+}
+
+.cap-notice {
+  margin: 0 32px 8px;
+}
+
+.cap-model-note {
+  margin: 0 32px 0;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+}
+
+.cap-recent {
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+}
+
+.cap-recent .v2-list-group-h {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.cap-list-row.v2-list-row {
+  gap: 10px;
+}
+
+.cap-row-title {
+  font: 500 13px/20px var(--font-sans);
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cap-row-kind {
+  flex: none;
+  width: 130px;
+  font: 400 12px/16px var(--font-mono, var(--font-sans));
+  color: var(--text-2);
+  text-align: left;
+}
+
+.cap-row-main {
+  flex: none;
+  width: min(300px, 42%);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cap-row-main .cap-row-title {
+  width: auto;
+}
+
+.cap-row-status {
+  margin-left: auto;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+  text-align: right;
+}
+
+.cap-status-mobile {
+  display: none;
+}
+
+.cap-row-status.is-bad {
+  color: var(--del-text, var(--st-unresolved));
+}
+
+.cap-row-prog {
+  width: 80px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg-hover);
+  overflow: hidden;
+  flex: none;
+}
+
+.cap-row-prog > i {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.cap-row-chevron {
+  color: var(--icon);
+  flex: none;
+  display: flex;
+}
+
+.cap-bot-status {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.cap-paste {
+  margin-top: 8px;
+}
+
+.cap-compile {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .cap-intake {
+    flex-direction: column;
+    padding: 16px;
+    gap: 12px;
+  }
+
+  .cap-privacy,
+  .cap-notice,
+  .cap-model-note {
+    margin-left: 16px;
+    margin-right: 16px;
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  .cap-box .v2-input,
+  .cap-box .v2-select,
+  .cap-box .v2-btn,
+  .cap-row .v2-input {
+    height: 44px;
+  }
+
+  .cap-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cap-meta {
+    grid-template-columns: 1fr;
+  }
+
+  .cap-recent .v2-list-group-h {
+    padding-left: 16px;
+    height: 40px;
+  }
+
+  .cap-list-row.v2-list-row {
+    height: auto;
+    min-height: 56px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    white-space: normal;
+  }
+
+  .cap-row-kind,
+  .cap-row-prog,
+  .cap-status-desktop {
+    display: none;
+  }
+
+  .cap-row-main {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .cap-status-mobile {
+    display: block;
+    margin-left: 0;
+    text-align: left;
+  }
+}

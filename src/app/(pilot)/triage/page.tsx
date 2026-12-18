@@ -1,15 +1,17 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
-import { Button, EmptyState, ErrorState, PageHeader } from "@/components/v2";
+import { Button, ErrorState, PageHeader } from "@/components/v2";
 import { TriageTabs } from "@/components/v2/triage-tabs";
 import { canReadTranscript } from "@/lib/authz";
 import { deskSnapshot } from "@/lib/desk/store";
 import { captureQueue } from "@/lib/hearthline-fixtures";
 import { getContext } from "@/lib/session";
 import { evidenceQuoteFromTranscript } from "@/lib/v2/evidence-quote";
-import { sampleTriageCandidates } from "@/lib/v2/triage-fixtures";
+import { sampleResolvedCount, sampleTriageCandidates } from "@/lib/v2/triage-fixtures";
 import { changeRequestLabel, displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
 import { CandidatesPanel } from "./_components/candidates-panel";
+import { ResolvedList } from "./_components/resolved-list";
+import "./triage-v4.css";
 
 export const dynamic = "force-dynamic";
 
@@ -33,6 +35,7 @@ export default async function TriagePage({
     const reviewCount = proposedDesk + liveProposed;
     const candidates = sampleTriageCandidates();
     const candidateCount = candidates.length + captureQueue().length;
+    const resolvedCount = sampleResolvedCount();
 
     let liveEvidence = null;
     if (actor) {
@@ -53,31 +56,27 @@ export default async function TriagePage({
       }
     }
 
+    const readyCount = candidates.filter((row) => row.bucket === "ready").length;
+
     return (
-      <main>
+      <main className="tri-page">
         <PageHeader
-          title="Triage & conflicts"
-          description={
-            <>
-              From <b className="v2-ink">Booking API design review</b> <span className="v2-sha">aaeaa2d6</span> ·{" "}
-              {candidates.length} candidates · Hearthline sample
-            </>
-          }
+          title={active === "resolved" ? "Resolved" : "Candidates"}
           actions={
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Button href="/capture">New capture</Button>
-              <Button variant="primary" href="/triage/reviews">
-                Accept ready
-              </Button>
-            </div>
+            active === "candidates" ? (
+              <Button href="/triage/reviews">Send {readyCount} ready to review</Button>
+            ) : undefined
           }
         />
-        <TriageTabs active={active} candidateCount={candidateCount} reviewCount={reviewCount} />
+        <TriageTabs
+          active={active}
+          candidateCount={candidateCount}
+          reviewCount={reviewCount}
+          resolvedCount={resolvedCount}
+        />
 
         {active === "resolved" ? (
-          <EmptyState title="No resolved items yet" action={<Link href="/triage">Back to candidates</Link>}>
-            <p>Accepted and rejected candidates from Reviews will land here once the change log is wired.</p>
-          </EmptyState>
+          <ResolvedList />
         ) : (
           <CandidatesPanel selectedId={params.c} liveEvidence={liveEvidence} crLabel={crLabel} />
         )}
@@ -85,7 +84,7 @@ export default async function TriagePage({
     );
   } catch {
     return (
-      <main>
+      <main className="tri-page">
         <PageHeader title="Triage & conflicts" description="Resolve conflicts before units become governed." />
         <ErrorState title="Triage could not load" retryHref="/triage">
           <p>

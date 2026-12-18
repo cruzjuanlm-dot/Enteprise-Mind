@@ -5,7 +5,7 @@ import { captureQueue } from "@/lib/hearthline-fixtures";
 import { roleLabel } from "@/lib/present";
 import { getContext } from "@/lib/session";
 import { selectTasksNavCount } from "@/lib/v2/select-work";
-import { sampleTriageCandidates } from "@/lib/v2/triage-fixtures";
+import { sampleResolvedCount, sampleTriageCandidates } from "@/lib/v2/triage-fixtures";
 import { selectWaitingOnYou } from "@/lib/v2/waiting-on-you";
 import { displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2/workspace-mode";
 import { AppShell } from "./app-shell";
@@ -40,8 +40,8 @@ export async function V2ShellLayout({
   const proposed = deskSnapshot().proposals.filter((proposal) => proposal.status === "proposed").length;
   const candidates = Math.max(sampleTriageCandidates().length, captureQueue().length);
   const reviews = proposed;
-  // Resolved history is flag F2 — show 0 until storage exists.
-  const resolved = 0;
+  // Resolved history storage is flag F2 — screen-only fixture count for now.
+  const resolved = sampleResolvedCount();
   const triageCount = candidates + reviews;
 
   return (

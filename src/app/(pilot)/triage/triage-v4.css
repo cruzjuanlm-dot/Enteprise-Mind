@@ -1,0 +1,385 @@
+/* Triage Candidates + Resolved — route-local styles on v4 tokens (E3, E4). */
+
+.tri-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.tri-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+
+.tri-list {
+  width: 520px;
+  flex: none;
+  border-right: 1px solid var(--border);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.tri-list .v2-list-group-h {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+.tri-cand-list-row.v2-list-row {
+  gap: 10px;
+}
+
+.tri-cand-id {
+  flex: none;
+  width: 52px;
+  font: 400 12px/16px var(--font-mono, var(--font-sans));
+  color: var(--text-2);
+}
+
+.tri-cand-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tri-cand-title {
+  font: 500 13px/20px var(--font-sans);
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tri-cand-note {
+  flex: none;
+  max-width: 160px;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tri-cand-note.is-conflict {
+  color: var(--del-text, var(--st-unresolved));
+}
+
+.tri-more {
+  padding: 10px 16px;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+  border-top: 1px solid var(--border);
+}
+
+.tri-detail {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow: auto;
+}
+
+.tri-detail-kicker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--text-2);
+}
+
+.tri-detail-title {
+  margin: 0;
+  font: 600 18px/26px var(--font-sans);
+  color: var(--text-1);
+  letter-spacing: -0.01em;
+}
+
+.tri-compare {
+  display: flex;
+  gap: 12px;
+}
+
+.tri-compare-pane {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: #fff;
+}
+
+.tri-compare-label {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--text-2);
+}
+
+.tri-compare-body {
+  margin-top: 6px;
+  font: 400 14px/22px var(--font-sans);
+  color: var(--text-1);
+}
+
+.tri-compare-body .del {
+  font-weight: 600;
+  color: var(--del-text, #c4302b);
+  text-decoration: line-through;
+}
+
+.tri-compare-body .add {
+  font-weight: 600;
+  color: var(--add-text, #1f7a3d);
+}
+
+.tri-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.tri-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+}
+
+.tri-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-subtle, #f7f7f8);
+  font: 500 11px/16px var(--font-sans);
+  color: var(--text-2);
+}
+
+.tri-reason {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tri-back {
+  display: none;
+}
+
+.tri-resolved-cols {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 16px;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--text-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.tri-res-list-row.v2-list-row {
+  gap: 12px;
+}
+
+.tri-res-what {
+  width: 240px;
+  flex: none;
+  font: 500 13px/20px var(--font-sans);
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tri-res-unit {
+  width: 110px;
+  flex: none;
+  font: 400 12px/16px var(--font-mono, var(--font-sans));
+  color: var(--text-2);
+}
+
+.tri-res-why {
+  flex: 1;
+  min-width: 0;
+  font: 400 13px/20px var(--font-sans);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tri-res-outcome {
+  width: 90px;
+  flex: none;
+  font: 500 13px/20px var(--font-sans);
+  color: var(--text-1);
+}
+
+.tri-res-when {
+  width: 90px;
+  flex: none;
+  text-align: right;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+}
+
+.tri-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.tri-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 11px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font: 500 12px/1 var(--font-sans);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tri-pill:hover {
+  background: var(--bg-hover);
+  color: var(--text-1);
+}
+
+.tri-pill.is-on {
+  background: var(--bg-selected, #e8e8ea);
+  color: var(--text-1);
+}
+
+.tri-pill .count {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+.tri-mobile-sub {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .tri-list {
+    width: 100%;
+    border-right: 0;
+  }
+
+  .tri-split.is-detail .tri-list {
+    display: none;
+  }
+
+  .tri-split:not(.is-detail) .tri-detail {
+    display: none;
+  }
+
+  .tri-detail {
+    padding: 16px;
+  }
+
+  .tri-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    font: 500 14px/1 var(--font-sans);
+    color: var(--text-1);
+    cursor: pointer;
+    text-decoration: none;
+  }
+
+  .tri-compare {
+    flex-direction: column;
+  }
+
+  .tri-cand-list-row.v2-list-row {
+    height: auto;
+    min-height: 56px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    white-space: normal;
+    align-items: flex-start;
+  }
+
+  .tri-cand-note {
+    display: none;
+  }
+
+  .tri-cand-title {
+    white-space: normal;
+  }
+
+  .tri-mobile-sub {
+    display: block;
+    font: 400 12px/16px var(--font-sans);
+    color: var(--text-2);
+  }
+
+  .tri-resolved-cols {
+    display: none;
+  }
+
+  .tri-res-list-row.v2-list-row {
+    height: auto;
+    min-height: 56px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    white-space: normal;
+    align-items: flex-start;
+  }
+
+  .tri-res-unit,
+  .tri-res-why,
+  .tri-res-outcome,
+  .tri-res-when {
+    display: none;
+  }
+
+  .tri-res-what {
+    width: auto;
+    flex: 1;
+    white-space: normal;
+  }
+
+  .tri-res-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .tri-filter-pills .tri-pill {
+    height: 36px;
+    padding: 0 12px;
+  }
+}
+
+@media (min-width: 901px) {
+  .tri-res-mobile {
+    display: contents;
+  }
+}
