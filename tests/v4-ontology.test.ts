@@ -38,7 +38,7 @@ test("graph layout keeps positions inside the viewBox", () => {
   const positions = layoutGraph(
     entities.map((entity) => ({ id: entity.id })),
     relationships.map((rel) => ({ from: rel.from, to: rel.to })),
-    { width, height, padding, nodeRadius, seed: 0xf17ced01, iterations: 120 },
+    { width, height, padding, nodeRadius, seed: 0xf17ced01, iterations: 200 },
   );
 
   const minX = padding + nodeRadius;

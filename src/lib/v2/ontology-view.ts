@@ -305,7 +305,7 @@ export function buildOntologyGraph(
   const positions = layoutGraph(
     picked.map((entity) => ({ id: entity.id })),
     edgeInputs,
-    { width: GRAPH_WIDTH, height: GRAPH_HEIGHT, seed: 0xf17ced01, iterations: 120 },
+    { width: GRAPH_WIDTH, height: GRAPH_HEIGHT, seed: 0xf17ced01, iterations: 200, idealLength: 190, padding: 64 },
   );
   const byPos = new Map(positions.map((p) => [p.id, p]));
 

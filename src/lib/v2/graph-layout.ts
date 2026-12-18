@@ -36,10 +36,10 @@ export type GraphLayoutOptions = {
 const DEFAULTS = {
   width: 870,
   height: 790,
-  padding: 48,
+  padding: 56,
   seed: 0xf17ced01,
-  iterations: 120,
-  idealLength: 160,
+  iterations: 200,
+  idealLength: 190,
   nodeRadius: 28,
 } as const;
 
@@ -76,15 +76,21 @@ export function layoutGraph(
   const rng = createRng(seed);
   const cx = width / 2;
   const cy = height / 2;
+  const n = nodes.length;
 
+  // Spread on a ring (and a second ring when crowded) so the sim starts open.
   const positions = nodes.map((node, index) => {
-    // Stable ring start so one-node and few-node graphs stay centered.
-    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / Math.max(nodes.length, 1);
-    const radius = nodes.length === 1 ? 0 : Math.min(width, height) * 0.28;
+    if (n === 1) return { id: node.id, x: cx, y: cy };
+    const ring = n > 8 && index >= Math.ceil(n * 0.55) ? 1 : 0;
+    const ringCount = ring === 0 ? Math.min(n, Math.ceil(n * 0.55)) : n - Math.ceil(n * 0.55);
+    const ringIndex = ring === 0 ? index : index - Math.ceil(n * 0.55);
+    const radius =
+      (ring === 0 ? 0.32 : 0.18) * Math.min(width, height) + (rng() - 0.5) * 12;
+    const angle = -Math.PI / 2 + (ringIndex * 2 * Math.PI) / Math.max(ringCount, 1) + ring * 0.35;
     return {
       id: node.id,
-      x: cx + Math.cos(angle) * radius + (rng() - 0.5) * 8,
-      y: cy + Math.sin(angle) * radius + (rng() - 0.5) * 8,
+      x: cx + Math.cos(angle) * radius,
+      y: cy + Math.sin(angle) * radius,
     };
   });
 
@@ -105,9 +111,9 @@ export function layoutGraph(
 
   for (let iter = 0; iter < iterations; iter++) {
     const cool = 1 - iter / iterations;
-    const step = 0.6 * cool + 0.05;
+    const step = 0.85 * cool + 0.08;
 
-    // Pairwise repulsion
+    // Pairwise repulsion (strong enough to avoid column collapse)
     for (let i = 0; i < positions.length; i++) {
       for (let j = i + 1; j < positions.length; j++) {
         const a = positions[i]!;
@@ -115,15 +121,15 @@ export function layoutGraph(
         let dx = b.x - a.x;
         let dy = b.y - a.y;
         let dist2 = dx * dx + dy * dy;
-        if (dist2 < 0.01) {
-          dx = (rng() - 0.5) * 0.5;
-          dy = (rng() - 0.5) * 0.5;
+        if (dist2 < 1) {
+          dx = (rng() - 0.5) * 2;
+          dy = (rng() - 0.5) * 2;
           dist2 = dx * dx + dy * dy;
         }
         const dist = Math.sqrt(dist2);
-        const force = (idealLength * idealLength) / dist;
-        const fx = (dx / dist) * force * 0.08 * step;
-        const fy = (dy / dist) * force * 0.08 * step;
+        const force = ((idealLength * idealLength) / dist) * 0.14 * step;
+        const fx = (dx / dist) * force;
+        const fy = (dy / dist) * force;
         a.x -= fx;
         a.y -= fy;
         b.x += fx;
@@ -131,14 +137,14 @@ export function layoutGraph(
       }
     }
 
-    // Spring attraction along edges
+    // Spring attraction along edges (milder than repulsion)
     for (const link of links) {
       const a = positions[link.a]!;
       const b = positions[link.b]!;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const dist = Math.sqrt(dx * dx + dy * dy) || 0.01;
-      const force = (dist - idealLength) * 0.12 * step;
+      const force = (dist - idealLength) * 0.045 * step;
       const fx = (dx / dist) * force;
       const fy = (dy / dist) * force;
       a.x += fx;
@@ -147,14 +153,21 @@ export function layoutGraph(
       b.y -= fy;
     }
 
-    // Mild centering
+    // Mild centering so the cloud stays in frame without collapsing
     for (const p of positions) {
-      p.x += (cx - p.x) * 0.02 * step;
-      p.y += (cy - p.y) * 0.02 * step;
+      p.x += (cx - p.x) * 0.012 * step;
+      p.y += (cy - p.y) * 0.012 * step;
+    }
+
+    // Soft bounds during the sim so final clamp barely moves nodes
+    if (iter % 5 === 4) {
+      for (const p of positions) {
+        p.x = clamp(p.x, minX, maxX);
+        p.y = clamp(p.y, minY, maxY);
+      }
     }
   }
 
-  // Clamp into the viewBox (after simulation so iteration math stays stable).
   for (const p of positions) {
     p.x = clamp(p.x, minX, maxX);
     p.y = clamp(p.y, minY, maxY);
