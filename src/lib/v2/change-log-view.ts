@@ -30,6 +30,52 @@ export const CHANGE_LOG_READONLY_NOTE =
   "Nothing here can be edited. To undo, propose a new change.";
 
 /**
+ * Fixture approved-change rows when the working tree has no change-log index (flag F4).
+ * Hearthline / Kilnwatch only — layout filler from the design mockups is not copied.
+ */
+export function fixtureChangeLogEntries(now = new Date()): ChangeLogEntry[] {
+  const today = isoDay(now);
+  const yesterday = isoDay(new Date(now.getTime() - 86_400_000));
+  const earlier = isoDay(new Date(now.getTime() - 7 * 86_400_000));
+  return [
+    {
+      id: "fixture:cr-booking-api",
+      date: today,
+      kind: "status",
+      title: "Change request approved · Booking API",
+      detail: "URL versioning and reservation hold are now Confirmed",
+      unitId: "HRT-BKG-aaeaa2d6-DEC-01",
+      source: "unit-frontmatter",
+    },
+    {
+      id: "fixture:cr-pricing",
+      date: yesterday,
+      kind: "status",
+      title: "Change request approved · Pricing rules",
+      detail: "Promotions do not stack with partner discounts",
+      unitId: "HRT-PRC-30cc7eb9-DEC-01",
+      source: "unit-frontmatter",
+    },
+    {
+      id: "fixture:onto-glaze",
+      date: earlier,
+      kind: "structural",
+      title: "Ontology updated",
+      detail: "Glaze Notebook stays proposed until it connects to Kilnwatch curves",
+      unitId: null,
+      source: "change-log",
+    },
+  ];
+}
+
+function isoDay(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
  * Chronological feed from `_control/change-logs/` when present, plus events
  * derived from unit frontmatter (status + supersedes + meeting_date).
  */

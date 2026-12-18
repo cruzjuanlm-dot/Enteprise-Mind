@@ -4,6 +4,7 @@ import { collectUnits } from "../src/lib/unit-index";
 import { loadSeedEntities } from "../src/lib/ontology";
 import {
   CHANGE_LOG_READONLY_NOTE,
+  fixtureChangeLogEntries,
   groupChangeLogByDay,
   type ChangeLogEntry,
 } from "../src/lib/v2/change-log-view";
@@ -112,4 +113,14 @@ test("groupChangeLogByDay sorts newest first with Today label", () => {
   assert.equal(groups[0]?.entries.length, 2);
   assert.equal(groups[1]?.label, "Yesterday");
   assert.equal(CHANGE_LOG_READONLY_NOTE.includes("Nothing here can be edited"), true);
+});
+
+test("fixture change log entries group by day for empty trees", () => {
+  const now = new Date("2026-12-18T12:00:00Z");
+  const entries = fixtureChangeLogEntries(now);
+  assert.ok(entries.length >= 3);
+  assert.ok(entries.every((entry) => !/catering|flour|dairy/i.test(`${entry.title} ${entry.detail}`)));
+  const groups = groupChangeLogByDay(entries, now);
+  assert.equal(groups[0]?.label, "Today");
+  assert.ok(groups.some((group) => group.entries.some((entry) => entry.kind === "structural")));
 });

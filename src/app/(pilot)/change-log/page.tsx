@@ -1,9 +1,10 @@
-import { Button, EmptyState, ErrorState, List, ListGroup, ListRow, PageHeader } from "@/components/v2";
+import { Button, ErrorState, List, ListGroup, ListRow, PageHeader } from "@/components/v2";
 import { createAdapters } from "@/lib/adapters/config";
 import { listUnits } from "@/lib/catalog";
 import {
   buildChangeLog,
   CHANGE_LOG_READONLY_NOTE,
+  fixtureChangeLogEntries,
   groupChangeLogByDay,
   type ChangeLogEntry,
 } from "@/lib/v2/change-log-view";
@@ -75,7 +76,12 @@ export default async function ChangeLogPage({
   try {
     const root = await createAdapters().repo.workingTree();
     const units = await listUnits();
-    const { entries, note } = buildChangeLog({ root, units });
+    const built = buildChangeLog({ root, units });
+    const usingFixtures = built.entries.length === 0;
+    const entries = usingFixtures ? fixtureChangeLogEntries() : built.entries;
+    const note = usingFixtures
+      ? "Sample Hearthline change-log rows (flag F4). Live approved change requests appear when the working tree has an index."
+      : built.note;
     const groups = groupChangeLogByDay(entries);
 
     return (
@@ -90,37 +96,26 @@ export default async function ChangeLogPage({
           viewBar={<span className="cl-vb-sp" />}
         />
         {note ? <p className="cl-feed-note">{note}</p> : null}
-        {entries.length === 0 ? (
-          <EmptyState title="No change-log entries yet">
-            <p>
-              Append-only files under `_control/change-logs/` and unit frontmatter (status, supersedes, meeting_date) feed
-              this page when present.
-            </p>
-          </EmptyState>
-        ) : (
-          <>
-            <List>
-              {groups.map((group) => (
-                <ListGroup key={group.dayKey} title={group.label} count={group.entries.length}>
-                  {group.entries.map((entry) => (
-                    <ListRow key={entry.id} className="cl-row">
-                      {entry.kind === "structural" ? <OntologyIcon /> : <ChangeRequestIcon />}
-                      <div className="cl-main">
-                        <div className="cl-title">{entry.title}</div>
-                        <div className="cl-detail">{entry.detail}</div>
-                      </div>
-                      <span className="cl-meta">{metaLabel(entry)}</span>
-                      <Button href={viewHref(entry)} size="sm" className="cl-view">
-                        View changes
-                      </Button>
-                    </ListRow>
-                  ))}
-                </ListGroup>
+        <List>
+          {groups.map((group) => (
+            <ListGroup key={group.dayKey} title={group.label} count={group.entries.length}>
+              {group.entries.map((entry) => (
+                <ListRow key={entry.id} className="cl-row">
+                  {entry.kind === "structural" ? <OntologyIcon /> : <ChangeRequestIcon />}
+                  <div className="cl-main">
+                    <div className="cl-title">{entry.title}</div>
+                    <div className="cl-detail">{entry.detail}</div>
+                  </div>
+                  <span className="cl-meta">{metaLabel(entry)}</span>
+                  <Button href={viewHref(entry)} size="sm" className="cl-view">
+                    View changes
+                  </Button>
+                </ListRow>
               ))}
-            </List>
-            <p className="cl-note">{CHANGE_LOG_READONLY_NOTE}</p>
-          </>
-        )}
+            </ListGroup>
+          ))}
+        </List>
+        <p className="cl-note">{CHANGE_LOG_READONLY_NOTE}</p>
       </main>
     );
   } catch (error) {
