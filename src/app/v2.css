@@ -1221,7 +1221,6 @@ textarea:focus-visible,
   .v2-bottom-bar a.on { color: var(--text-1); }
   .v2-bottom-bar a.on .v2-ic { color: var(--accent); }
   .v2-btn, .v2-ibtn, .v2-menu-toggle, .v2-ph-ic { min-height: 0; }
-  .v2-actions-row .v2-btn { min-height: var(--h-tap); }
 }
 
 @media (max-width: 420px) {
