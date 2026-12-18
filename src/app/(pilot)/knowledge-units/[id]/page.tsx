@@ -1,8 +1,13 @@
-import { notFound } from "next/navigation";
 import { ErrorState, PageHeader } from "@/components/v2";
 import { entityNames, listUnits, readUnit } from "@/lib/catalog";
 import type { UnitIndexEntry } from "@/lib/unit-index";
-import { normalizeStatus } from "@/lib/v2/context-units";
+import {
+  normalizeStatus,
+  suggestUnitsForMissing,
+  unitDisplayId,
+  unitOwnerLabel,
+} from "@/lib/v2/context-units";
+import { UnitMissingState, UnitNoAccessState } from "./not-found";
 import { UnitDetailView, type UnitDetailModel } from "./unit-detail";
 
 export const dynamic = "force-dynamic";
@@ -22,7 +27,7 @@ export default async function KnowledgeUnitDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; demo?: string; access?: string }>;
 }) {
   const { id } = await params;
   const query = await searchParams;
@@ -30,7 +35,7 @@ export default async function KnowledgeUnitDetailPage({
   if (query.error === "1") {
     return (
       <main>
-        <PageHeader title="Knowledge unit" description="A single governed file." />
+        <PageHeader title="Knowledge unit" />
         <ErrorState title="Unit could not be loaded" retryHref={`/knowledge-units/${encodeURIComponent(id)}`}>
           <p>Retry once the knowledge working tree is available.</p>
         </ErrorState>
@@ -44,7 +49,7 @@ export default async function KnowledgeUnitDetailPage({
   } catch (error) {
     return (
       <main>
-        <PageHeader title="Knowledge unit" description="A single governed file." />
+        <PageHeader title="Knowledge unit" />
         <ErrorState title="Unit could not be loaded" retryHref={`/knowledge-units/${encodeURIComponent(id)}`}>
           <p>{error instanceof Error ? error.message : "Unknown error"}</p>
         </ErrorState>
@@ -53,7 +58,21 @@ export default async function KnowledgeUnitDetailPage({
   }
 
   const entry = units.find((item) => item.id === id);
-  if (!entry) notFound();
+  if (!entry) {
+    const suggestions = suggestUnitsForMissing(id, units).map((unit) => ({
+      id: unit.id,
+      title: unit.title,
+      status: normalizeStatus(unit.status),
+      displayId: unitDisplayId(unit.id),
+    }));
+    return <UnitMissingState unitId={unitDisplayId(id)} suggestions={suggestions} />;
+  }
+
+  // Screen-only no-access (v4-21). Until authz can return a distinct private signal
+  // without collapsing to 404, `?demo=no-access` / `?access=denied` shows the UI.
+  if (query.demo === "no-access" || query.access === "denied") {
+    return <UnitNoAccessState unitId={unitDisplayId(entry.id)} />;
+  }
 
   try {
     const { body } = await readUnit(entry);
@@ -63,7 +82,7 @@ export default async function KnowledgeUnitDetailPage({
   } catch (error) {
     return (
       <main>
-        <PageHeader title="Knowledge unit" description="A single governed file." />
+        <PageHeader title="Knowledge unit" />
         <ErrorState title="Unit could not be loaded" retryHref={`/knowledge-units/${encodeURIComponent(id)}`}>
           <p>{error instanceof Error ? error.message : "Unknown error"}</p>
         </ErrorState>
@@ -102,20 +121,33 @@ function buildDetailModel(
     .slice(0, 8);
 
   const history: UnitDetailModel["history"] = [];
-  if (entry.meetingDate) {
+  const whenLabel = entry.meetingDate
+    ? new Date(`${entry.meetingDate}T12:00:00Z`).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      })
+    : null;
+  if (entry.meetingDate && whenLabel) {
     history.push({
       id: entry.sourceId.slice(0, 7) || "frontmatter",
-      label: `${normalizeStatus(entry.status)} from ${entry.meeting ?? "meeting"}`,
-      actor: names.get(entry.owner) ?? entry.owner,
-      when: entry.meetingDate,
+      label: `heard this in ${entry.meeting ?? "meeting"}`,
+      actor: "Flux",
+      when: whenLabel,
+    });
+    history.push({
+      id: `${entry.id}-status`,
+      label: `set status to ${normalizeStatus(entry.status)}`,
+      actor: unitOwnerLabel(entry, names),
+      when: whenLabel,
     });
   }
   if (entry.supersedes) {
     history.push({
       id: "supersedes",
-      label: `Records supersession of ${entry.supersedes}`,
-      actor: names.get(entry.owner) ?? entry.owner,
-      when: entry.meetingDate ?? "undated",
+      label: `records supersession of ${entry.supersedes}`,
+      actor: unitOwnerLabel(entry, names),
+      when: whenLabel ?? "undated",
     });
   }
 
@@ -123,7 +155,7 @@ function buildDetailModel(
     entry,
     body,
     projectLabel: names.get(entry.project) ?? entry.project.replace(/^project\./, ""),
-    ownerLabel: names.get(entry.owner) ?? entry.owner,
+    ownerLabel: unitOwnerLabel(entry, names),
     related,
     history,
     historyNote:

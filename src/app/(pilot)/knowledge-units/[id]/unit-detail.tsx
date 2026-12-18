@@ -1,20 +1,26 @@
-import Link from "next/link";
 import {
   Button,
-  Card,
-  CardBody,
-  CardHeader,
-  EmptyState,
-  StatusPill,
-  Table,
-  TableBody,
-  TableHead,
-  TableRow,
+  DetailLayout,
+  HeardQuote,
+  List,
+  ListGroup,
+  PageHeader,
+  StatusIcon,
 } from "@/components/v2";
-import { RichText } from "@/components/rich-text";
-import { CORE_REQUIRED_FIELDS } from "@/lib/frontmatter";
 import type { UnitIndexEntry } from "@/lib/unit-index";
-import { normalizeStatus, typeCodeLabel } from "@/lib/v2/context-units";
+import {
+  normalizeStatus,
+  unitDisplayId,
+  unitHeardQuote,
+} from "@/lib/v2/context-units";
+import {
+  buildUnitPropertyGroups,
+  ConnectedUnitRow,
+  unitPropertyChips,
+} from "./unit-properties";
+import { UnitMobileChips } from "./unit-mobile-chips";
+import "../../work-pages.css";
+import "../knowledge-units-v4.css";
 
 export type UnitDetailModel = {
   entry: UnitIndexEntry;
@@ -35,224 +41,150 @@ export type UnitDetailModel = {
 };
 
 export function UnitDetailView({ model }: { model: UnitDetailModel }) {
-  const { entry, body, projectLabel, ownerLabel, related, history, historyNote } = model;
+  const { entry, body, projectLabel, ownerLabel, related, history } = model;
   const status = normalizeStatus(entry.status);
   const criteria = entry.acceptanceCriteria === "unknown" ? [] : entry.acceptanceCriteria;
   const systems = entry.systemsTouched.length > 0 ? entry.systemsTouched : entry.entities;
+  const sourceDate = entry.meetingDate
+    ? new Date(`${entry.meetingDate}T12:00:00Z`).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      })
+    : null;
+  const sourceLabel = [entry.meeting, sourceDate].filter(Boolean).join(" · ") || "—";
+  const heard = unitHeardQuote(entry, body, ownerLabel);
+  const description = firstDescription(body);
+
+  const properties = buildUnitPropertyGroups({
+    entry,
+    status,
+    ownerLabel,
+    projectLabel,
+    systems,
+    sourceLabel,
+  });
+  const chips = unitPropertyChips({
+    entry,
+    status,
+    ownerLabel,
+    projectLabel,
+    systems,
+    sourceLabel,
+  });
+
   return (
     <main>
-      <div className="v2-unit-hero">
-        <div>
-          <div className="v2-unit-hero-meta">
-            <span className={`v2-ty ${String(entry.type) === "DES" ? "v2-ty-des" : ""}`}>{entry.type}</span>
-            <StatusPill status={status} />
-            <span className="v2-id">{entry.id}</span>
-          </div>
-          <h1>{entry.title}</h1>
-          <p className="v2-muted" style={{ marginTop: 6 }}>
-            {projectLabel}
-            {entry.domain ? ` · ${entry.domain}` : ""}
-            {` · ${entry.scope} scope`}
-            {entry.meeting ? ` · ${entry.meeting}` : ""}
-            {entry.meetingDate ? `, ${entry.meetingDate}` : ""}
-          </p>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <Button type="button" disabled>
-            Copy MCP ref
-          </Button>
-          <Button href={`#path-${entry.id}`}>View in repo</Button>
-          <Button variant="primary" disabled>
-            Propose edit
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title={unitDisplayId(entry.id)}
+        actions={
+          <>
+            <Button type="button" disabled>
+              Copy link for AI tools
+            </Button>
+            <TranscriptLink />
+          </>
+        }
+      />
+      <DetailLayout properties={properties} propertyChips={chips} className="ku-detail work-detail">
+        <div data-testid="unit-detail">
+          <h1 className="ku-issue-title">{entry.title}</h1>
+          <UnitMobileChips chips={chips} groups={properties} />
+          {description ? <p className="ku-issue-blurb">{description}</p> : null}
+          {heard && !sameQuote(heard.quote, description) ? (
+            <HeardQuote quote={heard.quote} meta={heard.meta} />
+          ) : heard ? (
+            <HeardQuote meta={heard.meta} />
+          ) : null}
 
-      <div className="v2-unit-grid">
-        <div>
-          <Card>
-            <CardHeader title={typeCodeLabel(entry.type)} meta="form: reference" />
-            <CardBody className="v2-unit-body">
-              <RichText markdown={body} />
-              <div className="v2-accept">
-                <div className="v2-lbl" style={{ margin: "18px 0 8px" }}>
-                  Acceptance criteria
-                </div>
-                {criteria.length === 0 ? (
-                  <p className="v2-muted">No acceptance criteria listed (or marked unknown).</p>
+          <section className="ku-sec" style={{ borderTop: 0, paddingTop: 12 }}>
+            <h2 className="ku-sec-h">Done when</h2>
+            {criteria.length === 0 ? (
+              <p className="v2-muted">No acceptance criteria listed (or marked unknown).</p>
+            ) : (
+              <ul className="ku-done-when">
+                {criteria.map((item) => (
+                  <li key={item}>
+                    <span className="ku-cbx" aria-hidden="true" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="ku-sec ku-connected">
+            <ListGroup
+              title={
+                <>
+                  Connected to <span className="t2">{related.length}</span>
+                </>
+              }
+            >
+              <List>
+                {related.length === 0 ? (
+                  <div className="v2-muted" style={{ padding: "8px 16px" }}>
+                    Units that share systems or a supersedes link appear here.
+                  </div>
                 ) : (
-                  <ol>
-                    {criteria.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ol>
+                  related.map((row) => (
+                    <ConnectedUnitRow key={`${row.relation}-${row.unit.id}`} unit={row.unit} relation={row.relation} />
+                  ))
                 )}
-              </div>
-            </CardBody>
-          </Card>
+              </List>
+            </ListGroup>
+          </section>
 
-          <div className="v2-stack-16">
-            <Card className="v2-unit-related">
-              <CardHeader title="Relationships" meta={`${related.length} linked units`} />
-              {related.length === 0 ? (
-                <CardBody>
-                  <EmptyState title="No linked units">
-                    <p>Units that share systems_touched, or a supersedes link, appear here.</p>
-                  </EmptyState>
-                </CardBody>
-              ) : (
-                <Table>
-                  <TableHead>
-                    <tr>
-                      <th scope="col">Relation</th>
-                      <th scope="col">Unit</th>
-                      <th scope="col">Title</th>
-                      <th scope="col">Status</th>
-                    </tr>
-                  </TableHead>
-                  <TableBody>
-                    {related.map((row) => (
-                      <TableRow key={`${row.relation}-${row.unit.id}`}>
-                        <td className="v2-muted">{row.relation}</td>
-                        <td>
-                          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                            <span className={`v2-ty ${String(row.unit.type) === "DES" ? "v2-ty-des" : ""}`}>{row.unit.type}</span>
-                            <Link href={`/knowledge-units/${encodeURIComponent(row.unit.id)}`} className="v2-id">
-                              {row.unit.id}
-                            </Link>
-                          </div>
-                        </td>
-                        <td>
-                          <Link
-                            href={`/knowledge-units/${encodeURIComponent(row.unit.id)}`}
-                            className="v2-ink"
-                            style={{ textDecoration: "none", fontWeight: 500 }}
-                          >
-                            {row.unit.title}
-                          </Link>
-                        </td>
-                        <td>
-                          <StatusPill status={normalizeStatus(row.unit.status)} />
-                        </td>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
-            </Card>
-          </div>
-
-          <div className="v2-stack-16">
-          <Card className="v2-unit-history">
-            <CardHeader title="History" meta="Git-backed · append-only" />
-            <CardBody>
-              <p className="v2-notice" style={{ marginBottom: 8 }}>
-                {historyNote}
-              </p>
+          <section className="ku-sec" style={{ border: 0, paddingTop: 4 }}>
+            <h2 className="ku-sec-h">Activity</h2>
+            <div className="ku-activity">
               {history.length === 0 ? (
-                <EmptyState title="No history rows">
-                  <p>When meeting_date or supersedes is set, a derived row appears here.</p>
-                </EmptyState>
+                <p className="v2-muted">When meeting_date or supersedes is set, a derived row appears here.</p>
               ) : (
                 history.map((row) => (
-                  <div key={row.id} className="v2-history-row">
-                    <span className="v2-sha" style={{ color: "var(--accent)" }}>
-                      {row.id}
+                  <div key={row.id} className="ku-ai">
+                    <span className="ku-ai-ic" aria-hidden="true">
+                      <StatusIcon status={status} />
                     </span>
-                    <span className="v2-ink">{row.label}</span>
-                    <span className="v2-muted">{row.actor}</span>
-                    <span className="v2-muted" style={{ textAlign: "right" }}>
-                      {row.when}
+                    <span>
+                      <b>{row.actor}</b> {row.label} · {row.when}
                     </span>
                   </div>
                 ))
               )}
-            </CardBody>
-          </Card>
-          </div>
+            </div>
+            <div className="ku-comment" role="textbox" aria-disabled="true" aria-label="Leave a comment">
+              Leave a comment…
+            </div>
+          </section>
         </div>
-
-        <Card>
-          <CardHeader title="Frontmatter" meta={`${CORE_REQUIRED_FIELDS.length} core fields`} />
-          <CardBody>
-            <dl className="v2-kv">
-              <dt>id</dt>
-              <dd className="v2-id">{entry.id}</dd>
-              <dt>type</dt>
-              <dd>
-                <span className={`v2-ty ${String(entry.type) === "DES" ? "v2-ty-des" : ""}`}>{entry.type}</span>
-              </dd>
-              <dt>status</dt>
-              <dd>
-                <StatusPill status={status} />
-              </dd>
-              <dt>domain</dt>
-              <dd>{entry.domain ?? "null"}</dd>
-              <dt>scope</dt>
-              <dd>{entry.scope}</dd>
-              <dt>title</dt>
-              <dd>{entry.title}</dd>
-              <dt>owner</dt>
-              <dd>{ownerLabel}</dd>
-              <dt>meeting</dt>
-              <dd>{entry.meeting ?? "null"}</dd>
-              <dt>meeting_date</dt>
-              <dd className="v2-id">{entry.meetingDate ?? "null"}</dd>
-              <dt>source_id</dt>
-              <dd className="v2-id">{entry.sourceId}</dd>
-              <dt>systems_touched</dt>
-              <dd>
-                {systems.length === 0 ? (
-                  <span className="v2-muted">[]</span>
-                ) : (
-                  systems.map((systemId) => (
-                    <Link
-                      key={systemId}
-                      href={`/ontology?type=system#${encodeURIComponent(systemId)}`}
-                      className="v2-tag"
-                      title="Open official name in Ontology"
-                    >
-                      {systemId.replace(/^system\./, "")}
-                    </Link>
-                  ))
-                )}
-              </dd>
-              <dt>acceptance_criteria</dt>
-              <dd>
-                {entry.acceptanceCriteria === "unknown"
-                  ? "unknown"
-                  : `${entry.acceptanceCriteria.length} item${entry.acceptanceCriteria.length === 1 ? "" : "s"}`}
-              </dd>
-              <dt>supersedes</dt>
-              <dd>
-                {entry.supersedes ? (
-                  <Link href={`/knowledge-units/${encodeURIComponent(entry.supersedes)}`} className="v2-id">
-                    {entry.supersedes}
-                  </Link>
-                ) : (
-                  <span className="v2-muted">null</span>
-                )}
-              </dd>
-            </dl>
-
-            <div className="v2-lbl" style={{ margin: "16px 0 8px" }}>
-              Path
-            </div>
-            <div id={`path-${entry.id}`} className="v2-code-block">
-              {entry.path}
-            </div>
-
-            <div className="v2-lbl" style={{ margin: "16px 0 8px" }}>
-              Served via MCP
-            </div>
-            <div className="v2-code-block">{`flux://units/${entry.id}`}</div>
-            <p className="v2-muted" style={{ marginTop: 8, fontSize: 12 }}>
-              Agents with a scoped flux token can read this unit. Propose edit stays disabled until a steward write path is
-              approved.
-            </p>
-          </CardBody>
-        </Card>
-      </div>
+      </DetailLayout>
     </main>
+  );
+}
+
+function firstDescription(body: string): string | null {
+  const paragraph = body
+    .split(/\n+/)
+    .map((line) => line.replace(/^#+\s*/, "").trim())
+    .find((line) => line.length > 12 && !line.startsWith("|") && !line.startsWith("- "));
+  return paragraph ?? null;
+}
+
+function sameQuote(quote: string, description: string | null): boolean {
+  if (!description) return false;
+  const norm = (value: string) => value.replace(/[“”"]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  return norm(quote).startsWith(norm(description).slice(0, 80));
+}
+
+/** Full-transcript control stays disabled (flags F11, F14). */
+function TranscriptLink() {
+  return (
+    <button type="button" className="v2-btn ku-transcript" aria-disabled="true" disabled title="Full transcript access is not enabled">
+      Open full transcript
+      <span className="ku-tip" role="tooltip">
+        Transcripts stay private. Units show a short quote only until transcript access (F11, F14) is approved.
+      </span>
+    </button>
   );
 }

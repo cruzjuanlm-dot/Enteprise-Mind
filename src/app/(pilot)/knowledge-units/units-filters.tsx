@@ -1,12 +1,28 @@
-import Link from "next/link";
-import type { ReactNode } from "react";
+"use client";
+
+import { Suspense } from "react";
 import { DOMAINS, UNIT_STATUSES } from "@/lib/frontmatter";
 import {
-  filterUnits,
-  type UnitListFilters,
   UNIT_FILTER_TYPES,
-  unitFilterHref,
+  type UnitListFilters,
 } from "@/lib/v2/context-units";
+import { FilterSelect } from "../projects/filter-select";
+
+function FilterIcon() {
+  return (
+    <svg className="v2-ic" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <path d="M2 4h12M4.5 8h7M7 12h2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function DisplayIcon() {
+  return (
+    <svg className="v2-ic" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4">
+      <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.5M2.5 8h.5M2.5 12h.5" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 export function UnitsFilters({
   filters,
@@ -16,76 +32,55 @@ export function UnitsFilters({
   projects: { value: string; label: string }[];
 }) {
   return (
-    <div className="v2-filters" aria-label="Filter knowledge units">
-      <span className="v2-filter-label">Type</span>
-      <Chip href={unitFilterHref("/knowledge-units", filters, { type: null })} active={!filters.type}>
-        All
-      </Chip>
-      {UNIT_FILTER_TYPES.map((type) => (
-        <Chip
-          key={type}
-          href={unitFilterHref("/knowledge-units", filters, { type })}
-          active={(filters.type ?? "").toUpperCase() === type}
-        >
-          {type}
-        </Chip>
-      ))}
-
-      <span className="v2-filter-label">Status</span>
-      <Chip href={unitFilterHref("/knowledge-units", filters, { status: null })} active={!filters.status}>
-        All
-      </Chip>
-      {UNIT_STATUSES.map((status) => (
-        <Chip
-          key={status}
-          href={unitFilterHref("/knowledge-units", filters, { status })}
-          active={(filters.status ?? "").toLowerCase() === status.toLowerCase()}
-        >
-          {status}
-        </Chip>
-      ))}
-
-      <span className="v2-filter-label">Domain</span>
-      <Chip href={unitFilterHref("/knowledge-units", filters, { domain: null })} active={!filters.domain}>
-        All
-      </Chip>
-      {DOMAINS.map((domain) => (
-        <Chip
-          key={domain}
-          href={unitFilterHref("/knowledge-units", filters, { domain })}
-          active={(filters.domain ?? "").toLowerCase() === domain}
-        >
-          {domain}
-        </Chip>
-      ))}
-
-      {projects.length > 0 ? (
-        <>
-          <span className="v2-filter-label">Project</span>
-          <Chip href={unitFilterHref("/knowledge-units", filters, { project: null })} active={!filters.project}>
-            All
-          </Chip>
-          {projects.map((project) => (
-            <Chip
-              key={project.value}
-              href={unitFilterHref("/knowledge-units", filters, { project: project.value })}
-              active={(filters.project ?? "").toLowerCase() === project.value.toLowerCase()}
-            >
-              {project.label}
-            </Chip>
-          ))}
-        </>
-      ) : null}
-    </div>
+    <Suspense fallback={<span className="v2-filter">Filter</span>}>
+      <span className="ku-filter-wrap" title="Filter">
+        <FilterIcon />
+        <FilterSelect
+          label="Type"
+          name="type"
+          value={filters.type ?? "Any"}
+          options={[
+            { value: "Any", label: "Any" },
+            ...UNIT_FILTER_TYPES.map((type) => ({ value: type, label: type })),
+          ]}
+        />
+        <FilterSelect
+          label="Status"
+          name="status"
+          value={filters.status ?? "Any"}
+          options={[
+            { value: "Any", label: "Any" },
+            ...UNIT_STATUSES.map((status) => ({ value: status, label: status })),
+          ]}
+        />
+        <FilterSelect
+          label="Domain"
+          name="domain"
+          value={filters.domain ?? "Any"}
+          options={[
+            { value: "Any", label: "Any" },
+            ...DOMAINS.map((domain) => ({ value: domain, label: domain })),
+          ]}
+        />
+        {projects.length > 0 ? (
+          <FilterSelect
+            label="Project"
+            name="project"
+            value={filters.project ?? "Any"}
+            options={[
+              { value: "Any", label: "Any" },
+              ...projects.map((project) => ({ value: project.value, label: project.label })),
+            ]}
+          />
+        ) : null}
+      </span>
+      <span className="ku-filter-wrap" title="Display">
+        <DisplayIcon />
+        <span className="v2-filter" aria-label="Display">
+          <span className="k">Display</span>
+          <span>Status</span>
+        </span>
+      </span>
+    </Suspense>
   );
 }
-
-function Chip({ href, active, children }: { href: string; active: boolean; children: ReactNode }) {
-  return (
-    <Link href={href} className={`v2-filter-chip ${active ? "on" : ""}`} aria-current={active ? "page" : undefined}>
-      {children}
-    </Link>
-  );
-}
-
-export { filterUnits };
