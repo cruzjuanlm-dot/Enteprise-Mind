@@ -18,7 +18,6 @@ export { StatusIcon, normalizeStatusKind } from "./status-icon";
 export type { StatusIconKind } from "./status-icon";
 export { StatusPill, Badge, LabelChip } from "./status-pill";
 export type { StatusKind } from "./status-pill";
-export { Table, TableBody, TableHead, TableRow } from "./table";
 export { Tabs, TabsPanel } from "./tabs";
 export type { TabItem } from "./tabs";
 export { WaitingBell } from "./waiting-bell";

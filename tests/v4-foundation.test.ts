@@ -88,8 +88,9 @@ test("app shell has no desktop top-bar search or New capture chrome", () => {
   assert.match(shell, /V2_NAV_SETTINGS/);
 });
 
-test("settings stub page exists", () => {
+test("settings page renders General Approvals Privacy shell", () => {
   const page = readFileSync(join(root, "src/app/(pilot)/settings/page.tsx"), "utf8");
-  assert.match(page, /Settings arrive next/);
-  assert.match(page, /EmptyState/);
+  assert.match(page, /SettingsShell/);
+  assert.match(page, /SettingsSections/);
+  assert.match(page, /displayMode/);
 });

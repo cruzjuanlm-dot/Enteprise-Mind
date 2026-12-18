@@ -1,0 +1,211 @@
+/* Register (G4) — route-local styles on v4 tokens. */
+
+.reg-vb-note {
+  margin-left: auto;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.reg-colh {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+  font: 500 12px/16px var(--font-sans);
+}
+
+.reg-colh .reg-c-system {
+  flex: 1;
+  min-width: 0;
+}
+
+.reg-colh .reg-c-used {
+  width: 200px;
+  flex: 0 0 200px;
+}
+
+.reg-colh .reg-c-owner {
+  width: 120px;
+  flex: 0 0 120px;
+}
+
+.reg-colh .reg-c-units {
+  width: 60px;
+  flex: 0 0 60px;
+  text-align: right;
+}
+
+.reg-colh .reg-c-conn {
+  width: 170px;
+  flex: 0 0 170px;
+  text-align: right;
+}
+
+.reg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.reg-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font: 500 13px/20px var(--font-sans);
+  color: var(--text-1);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reg-name-wrap {
+  display: contents;
+}
+
+.reg-row-meta {
+  display: none;
+}
+
+.reg-used {
+  width: 200px;
+  flex: 0 0 200px;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reg-owner {
+  width: 120px;
+  flex: 0 0 120px;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reg-units {
+  width: 60px;
+  flex: 0 0 60px;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+  text-align: right;
+}
+
+.reg-conn {
+  width: 170px;
+  flex: 0 0 170px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+}
+
+.reg-conn-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-1);
+}
+
+.reg-conn-ok svg {
+  flex: 0 0 auto;
+}
+
+.reg-conn-miss {
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+}
+
+.reg-connect {
+  height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 1;
+  position: relative;
+}
+
+.reg-connect-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.reg-tip {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 2;
+  width: max-content;
+  max-width: 220px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(27, 28, 31, 0.12);
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-2);
+  white-space: normal;
+}
+
+.reg-connect-wrap:hover .reg-tip,
+.reg-connect-wrap:focus-within .reg-tip {
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .reg-vb-note {
+    display: none;
+  }
+
+  .reg-colh {
+    display: none;
+  }
+
+  .reg-row {
+    min-height: 56px;
+    height: auto;
+    align-items: flex-start;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  .reg-used,
+  .reg-owner,
+  .reg-units {
+    display: none;
+  }
+
+  .reg-name-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .reg-row-meta {
+    display: block;
+    font: 400 12px/16px var(--font-sans);
+    color: var(--text-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .reg-conn {
+    width: auto;
+    flex: 0 0 auto;
+    margin-left: auto;
+  }
+}

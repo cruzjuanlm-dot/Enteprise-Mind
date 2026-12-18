@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Button, EmptyState, ErrorState, PageHeader, StatusPill, Table, TableBody, TableHead, TableRow } from "@/components/v2";
+import { Button, EmptyState, ErrorState, LabelChip, List, ListRow, PageHeader, StatusIcon } from "@/components/v2";
 import { UNIT_LABEL } from "@/lib/present";
 import { getContext } from "@/lib/session";
 import { loadSourceDetail } from "@/lib/v2/sources-index";
 import type { UnitType } from "@/lib/domain";
+import "../sources-v4.css";
 
 export const dynamic = "force-dynamic";
 
@@ -44,12 +45,6 @@ export default async function SourceDetailPage({ params }: { params: Promise<{ i
       <main>
         <PageHeader
           title={detail.title}
-          description={
-            <>
-              source_id <span className="v2-sha">{detail.hash}</span>
-              {detail.dateLabel ? ` · ${detail.dateLabel}` : ""} · {detail.unitCount} units · {detail.sourceSystem}
-            </>
-          }
           actions={
             <div style={{ display: "flex", gap: 8 }}>
               <Button href="/sources">All sources</Button>
@@ -60,48 +55,39 @@ export default async function SourceDetailPage({ params }: { params: Promise<{ i
           }
         />
 
-        <section className="v2-card">
-          <div className="v2-card-h">
-            <h2>Units from this source</h2>
-            <span className="v2-muted">{detail.jobStatus ? `Job · ${detail.jobStatus}` : "No job"}</span>
-          </div>
-          {detail.units.length === 0 ? (
-            <div style={{ padding: 16 }}>
-              <p className="v2-muted">No units extracted yet.</p>
-            </div>
-          ) : (
-            <Table>
-              <TableHead>
-                <tr>
-                  <th>Type</th>
-                  <th>Title</th>
-                  <th>Status</th>
-                  <th></th>
-                </tr>
-              </TableHead>
-              <TableBody>
-                {detail.units.map((unit) => (
-                  <TableRow key={unit.id}>
-                    <td>
-                      <span className="v2-ty">{unit.unitType}</span>
-                    </td>
-                    <td className="v2-ink" style={{ fontWeight: 500 }}>
-                      {unit.title}
-                    </td>
-                    <td>
-                      <StatusPill status={unit.reviewState === "proposed" ? "Proposed" : unit.reviewState === "accepted" ? "Confirmed" : unit.reviewState} />
-                    </td>
-                    <td>
-                      <Link href={`/units/${unit.id}`}>
-                        {UNIT_LABEL[(unit.unitType as UnitType) ?? "DEC"] ?? unit.unitType}
-                      </Link>
-                    </td>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </section>
+        <div className="src-detail-meta">
+          <span className="src-id">{detail.hash}</span>
+          <span>{detail.kind}</span>
+          {detail.dateLabel ? <span>{detail.dateLabel}</span> : null}
+          <span>
+            {detail.unitCount} {detail.unitCount === 1 ? "unit" : "units"}
+          </span>
+          {detail.jobStatus ? <span>Job · {detail.jobStatus}</span> : null}
+        </div>
+
+        {detail.units.length === 0 ? (
+          <EmptyState title="No units from this source yet">
+            <p>Units appear here after extraction finishes for this transcript.</p>
+          </EmptyState>
+        ) : (
+          <List>
+            {detail.units.map((unit) => {
+              const status =
+                unit.reviewState === "proposed"
+                  ? "Proposed"
+                  : unit.reviewState === "accepted"
+                    ? "Confirmed"
+                    : unit.reviewState;
+              return (
+                <ListRow key={unit.id} href={`/units/${unit.id}`} className="src-unit-row">
+                  <StatusIcon status={status} />
+                  <span className="src-unit-title">{unit.title}</span>
+                  <LabelChip entity="unit">{UNIT_LABEL[(unit.unitType as UnitType) ?? "DEC"] ?? unit.unitType}</LabelChip>
+                </ListRow>
+              );
+            })}
+          </List>
+        )}
       </main>
     );
   } catch {
