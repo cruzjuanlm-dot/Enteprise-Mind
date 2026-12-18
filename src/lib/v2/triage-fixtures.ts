@@ -1,6 +1,8 @@
 import { SAMPLE_ITEMS, type SampleItem } from "@/lib/hearthline-fixtures";
 import type { EvidenceQuote } from "./evidence-quote";
 
+export { sampleResolvedCount, sampleResolvedItems } from "./resolved-fixtures";
+
 export type TriageBucket = "conflicts" | "validation" | "ready" | "resolved";
 
 export type TriageCandidate = {

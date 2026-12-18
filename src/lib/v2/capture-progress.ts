@@ -1,5 +1,15 @@
 import type { JobStatus } from "@/lib/domain";
 
+/** Mirrors StatusIconKind without importing the UI module from lib. */
+export type CaptureStatusIcon =
+  | "Confirmed"
+  | "Proposed"
+  | "Unresolved"
+  | "Rejected"
+  | "Superseded"
+  | "Blocked"
+  | "Done";
+
 /** Capture pipeline stages shown in the jobs table (mockup order). */
 export const CAPTURE_STAGES = ["Capture", "Extract", "Validate", "Triage", "Approve", "Synced"] as const;
 export type CaptureStage = (typeof CAPTURE_STAGES)[number];
@@ -13,6 +23,56 @@ export type CaptureProgress = {
   label: string;
   result: string;
 };
+
+/**
+ * Plain status line for the Recent captures list (v4 D1).
+ * Keeps stage rail labels elsewhere; this is the human wording next to the status icon.
+ */
+export function plainStatusForCapture(
+  progress: CaptureProgress,
+  opts?: { crLabel?: string; unitCount?: number },
+): string {
+  const crLabel = opts?.crLabel ?? "Change request";
+  if (progress.tones.includes("failed") || progress.label.toLowerCase().includes("rolled back")) {
+    const match = progress.label.match(/(\d+)\s*error/i);
+    if (match) return `${match[1]} items need fixing before triage`;
+    return "Items need fixing before triage";
+  }
+  if (progress.tones.every((tone) => tone === "done")) {
+    const units = opts?.unitCount ?? Number.parseInt(progress.result, 10);
+    if (Number.isFinite(units) && units > 0) return `Done · ${units} units confirmed`;
+    return "Done · units confirmed";
+  }
+  if (progress.activeIndex <= 0 && /duplicate|skipped/i.test(progress.label)) {
+    return "Skipped · duplicate";
+  }
+  if (progress.tones.includes("running") && progress.activeIndex <= 1) {
+    if (/2\s*min/i.test(progress.label)) return "Pulling out decisions… about 2 min";
+    return "Pulling out decisions…";
+  }
+  if (progress.activeIndex === 3 || progress.tones[3] === "waiting") {
+    const count = opts?.unitCount ?? Number.parseInt(progress.result, 10);
+    if (Number.isFinite(count) && count > 0) {
+      return `Ready: ${count} candidate${count === 1 ? "" : "s"} to triage`;
+    }
+    return "Ready for triage";
+  }
+  if (progress.activeIndex >= 4 || progress.tones[4] === "waiting") {
+    return `${crLabel} waiting for review`;
+  }
+  return progress.label;
+}
+
+/** Map capture progress onto a Linear-style StatusIcon kind. */
+export function statusIconForCapture(progress: CaptureProgress): CaptureStatusIcon {
+  if (progress.tones.includes("failed")) return "Blocked";
+  if (progress.tones.every((tone) => tone === "done")) return "Done";
+  if (progress.activeIndex >= 4 || progress.tones[4] === "waiting") return "Confirmed";
+  if (progress.activeIndex === 3 || progress.tones[3] === "waiting") return "Done";
+  if (progress.tones.includes("running") || progress.tones.includes("waiting")) return "Proposed";
+  if (/duplicate|skipped/i.test(progress.label)) return "Superseded";
+  return "Proposed";
+}
 
 /**
  * Map a job status onto the six-stage Capture · Extract · Validate · Triage · Approve · Synced rail.

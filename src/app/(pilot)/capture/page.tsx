@@ -14,6 +14,7 @@ import { changeRequestLabel, displayMode, WORKSPACE_MODE_COOKIE } from "@/lib/v2
 import { CaptureJobsPanel, kindFromSourceSystem, type LiveCaptureJob } from "./_components/capture-jobs-panel";
 import { MeetingCapture } from "./_components/meeting-capture";
 import { TranscriptCapture } from "./_components/transcript-capture";
+import "./capture-v4.css";
 
 export const dynamic = "force-dynamic";
 
@@ -70,26 +71,23 @@ export default async function CapturePage({
     }
 
     return (
-      <main>
-        <PageHeader
-          title="Capture"
-          description="Bring in a meeting or a document. Flux extracts candidate units, checks them against the standard, and sends them to triage."
-        />
+      <main className="cap-page">
+        <PageHeader title="Capture" />
 
         {notice ? (
-          <p className="v2-notice" data-tone="danger" role="alert">
+          <p className="v2-notice cap-notice" data-tone="danger" role="alert">
             {notice}
           </p>
         ) : null}
 
-        <p className="v2-muted" style={{ marginBottom: 16 }}>
+        <p className="cap-model-note">
           {modelOn
             ? "The model is on. Qwedia mode calls Vercel AI Gateway when extraction runs."
             : "The model is off, so extraction uses the deterministic reader. Unstated fields stay unknown."}{" "}
           {mode === "memory" ? "This session stores records in the local demo process." : "Records are stored for this company."}
         </p>
 
-        <div className="v2-capture-grid">
+        <div className="cap-intake">
           <MeetingCapture
             access={access}
             recallConfigured={settings.recallConfigured}
@@ -105,6 +103,8 @@ export default async function CapturePage({
           />
         </div>
 
+        <p className="cap-privacy">Transcripts are stored privately. Units show short quotes only.</p>
+
         <CaptureJobsPanel
           liveJobs={liveJobs}
           selectedId={params.job}
@@ -115,8 +115,8 @@ export default async function CapturePage({
     );
   } catch {
     return (
-      <main>
-        <PageHeader title="Capture" description="Bring in a meeting or a document." />
+      <main className="cap-page">
+        <PageHeader title="Capture" />
         <ErrorState title="Capture could not load" retryHref="/capture">
           <p>
             Something went wrong loading capture. <Link href="/capture">Retry</Link> or open{" "}
