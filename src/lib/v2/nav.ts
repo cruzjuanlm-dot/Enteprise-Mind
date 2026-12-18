@@ -3,7 +3,7 @@ export type NavItem = {
   label: string;
   /** Optional count badge key looked up from shell counts. */
   countKey?: string;
-  /** Nested sidebar children (Triage → Candidates / Reviews / Resolved). */
+  /** Nested sidebar children (e.g. Knowledge units → Triage). */
   children?: NavItem[];
 };
 
@@ -13,36 +13,31 @@ export type NavGroup = {
   items: NavItem[];
 };
 
-/** Top-of-sidebar items rendered above the Work / Context / History groups. */
-export const V2_NAV_TOP: NavItem[] = [
-  {
-    href: "/triage",
-    label: "Triage",
-    countKey: "triage",
-    children: [
-      { href: "/triage", label: "Candidates", countKey: "candidates" },
-      { href: "/triage/reviews", label: "Reviews", countKey: "reviews" },
-      { href: "/triage?tab=resolved", label: "Resolved", countKey: "resolved" },
-    ],
-  },
-  { href: "/capture", label: "Capture" },
-];
+/**
+ * Mid-rail item rendered between Work and Context so Work stays at the top
+ * of the left rail (Projects + My Tasks first).
+ */
+export const V2_NAV_TOP: NavItem[] = [{ href: "/capture", label: "Capture" }];
 
-/** v4 sidebar IA — Work / Context / History groups under Triage + Capture. */
+/** v4 sidebar IA — Work first, then Capture, then Context / History. */
 export const V2_NAV_GROUPS: NavGroup[] = [
   {
     id: "work",
     label: "Work",
     items: [
       { href: "/projects", label: "Projects" },
-      { href: "/tasks", label: "Tasks", countKey: "tasks" },
+      { href: "/tasks", label: "My Tasks", countKey: "tasks" },
     ],
   },
   {
     id: "context",
     label: "Context",
     items: [
-      { href: "/knowledge-units", label: "Knowledge units" },
+      {
+        href: "/knowledge-units",
+        label: "Knowledge units",
+        children: [{ href: "/triage", label: "Triage", countKey: "triage" }],
+      },
       { href: "/ontology", label: "Ontology" },
       { href: "/register", label: "Register" },
     ],
@@ -72,7 +67,7 @@ export type Crumb = { label: string; href?: string };
 
 const TITLE_CRUMBS: { match: string; crumbs: Crumb[]; exact?: boolean }[] = [
   { match: "/projects", crumbs: [{ label: "Work", href: "/projects" }, { label: "Projects" }] },
-  { match: "/tasks", crumbs: [{ label: "Work", href: "/projects" }, { label: "Tasks" }] },
+  { match: "/tasks", crumbs: [{ label: "Work", href: "/projects" }, { label: "My Tasks" }] },
   { match: "/ontology", crumbs: [{ label: "Context", href: "/knowledge-units" }, { label: "Ontology" }] },
   { match: "/register", crumbs: [{ label: "Context", href: "/knowledge-units" }, { label: "Register" }] },
   { match: "/knowledge-units", crumbs: [{ label: "Context", href: "/knowledge-units" }, { label: "Knowledge units" }] },
@@ -123,30 +118,40 @@ export function isNavActive(pathname: string, href: string, search = ""): boolea
     return pathname === "/" || pathname === "/projects" || pathname.startsWith("/projects/");
   }
 
-  if (target.pathname === "/triage" && /(?:^|[?&])tab=resolved(?:&|$)/.test(target.search)) {
-    return pathname === "/triage" && /(?:^|[?&])tab=resolved(?:&|$)/.test(currentSearch);
+  // Triage (under Knowledge units): highlight for any /triage* route.
+  // Candidates / Reviews / Resolved stay reachable via Triage page tabs.
+  if (target.pathname === "/triage" && !target.search) {
+    return pathname === "/triage" || pathname.startsWith("/triage/");
   }
 
-  if (target.pathname === "/triage" && !target.search) {
-    // Candidates: /triage without resolved tab; do not steal /triage/reviews.
-    if (pathname.startsWith("/triage/")) return false;
-    if (pathname !== "/triage") return false;
-    return !/(?:^|[?&])tab=resolved(?:&|$)/.test(currentSearch);
+  if (target.pathname === "/triage" && /(?:^|[?&])tab=resolved(?:&|$)/.test(target.search)) {
+    return pathname === "/triage" && /(?:^|[?&])tab=resolved(?:&|$)/.test(currentSearch);
   }
 
   if (target.pathname === "/triage/reviews") {
     return pathname === "/triage/reviews" || pathname.startsWith("/triage/reviews/");
   }
 
+  // Knowledge units parent should not steal Triage routes.
+  if (target.pathname === "/knowledge-units") {
+    if (pathname === "/triage" || pathname.startsWith("/triage/")) return false;
+    return pathname === "/knowledge-units" || pathname.startsWith("/knowledge-units/");
+  }
+
   return pathname === target.pathname || pathname.startsWith(`${target.pathname}/`);
 }
 
-/** Parent Triage row is active for any triage path. */
+/** Parent Triage row is active for any triage path (legacy helper; Triage is now a KU child). */
 export function isTriageSectionActive(pathname: string): boolean {
   return pathname === "/triage" || pathname.startsWith("/triage/");
 }
 
+function flattenItem(item: NavItem): NavItem[] {
+  return item.children?.length ? [item, ...item.children.flatMap(flattenItem)] : [item];
+}
+
 export function flatNavItems(): NavItem[] {
-  const nested = V2_NAV_TOP.flatMap((item) => (item.children?.length ? [item, ...item.children] : [item]));
-  return [...nested, ...V2_NAV_GROUPS.flatMap((group) => group.items), V2_NAV_SETTINGS];
+  const fromTop = V2_NAV_TOP.flatMap(flattenItem);
+  const fromGroups = V2_NAV_GROUPS.flatMap((group) => group.items.flatMap(flattenItem));
+  return [...fromTop, ...fromGroups, V2_NAV_SETTINGS];
 }
