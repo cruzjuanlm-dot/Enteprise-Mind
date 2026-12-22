@@ -6,6 +6,7 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 import { FIXTURES } from "../src/lib/fixtures";
+import { KILNWATCH_CONVERSATIONAL_TRANSCRIPT } from "../src/lib/hearthline-fixtures";
 import { persistedRecords, resetMemoryRepository } from "../src/lib/memory-repository";
 import { ingest, runExtraction } from "../src/lib/pipeline";
 
@@ -44,6 +45,33 @@ test("ingest stores the transcript text, its hash, and a unit pointer", async ()
   assert.equal(stored.payloads[0]?.ownerId, reviewer.userId);
   assert.ok(stored.units.length > 0);
   assert.equal(stored.units.every((unit) => unit.transcriptId === transcript.id), true);
+});
+
+test("conversational extraction keeps units free of the raw transcript", async () => {
+  const repo = resetMemoryRepository();
+  const reviewer = await repo.actorFor(FIXTURES.reviewer);
+  assert.ok(reviewer);
+  const result = await ingest(repo, reviewer, {
+    projectId: FIXTURES.rolloutProject,
+    sourceExternalId: "private-conversational-1",
+    content: KILNWATCH_CONVERSATIONAL_TRANSCRIPT,
+  });
+  assert.equal(result.status, 202);
+  await runExtraction(repo, result.enqueueJobId!);
+
+  const stored = persistedRecords(repo);
+  assert.ok(stored.units.length > 0);
+  const unitBlob = JSON.stringify(stored.units);
+  assert.equal(unitBlob.includes("canary-conversational-4419"), false);
+  assert.equal(unitBlob.includes(KILNWATCH_CONVERSATIONAL_TRANSCRIPT), false);
+  assert.equal(unitBlob.includes("How was your weekend"), false);
+  assert.equal(
+    stored.units.every((unit) => unit.sourceExcerpt !== null && !unit.sourceExcerpt.includes("We decided")),
+    true,
+  );
+  const jobBlob = JSON.stringify(stored.jobs);
+  assert.equal(jobBlob.includes("canary-conversational-4419"), false);
+  assert.equal(jobBlob.includes(KILNWATCH_CONVERSATIONAL_TRANSCRIPT), false);
 });
 
 test("the private transcript migration is approved for hosted and skips storage.objects DDL", () => {

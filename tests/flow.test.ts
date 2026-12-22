@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FIXTURES } from "../src/lib/fixtures";
-import { resetMemoryRepository } from "../src/lib/memory-repository";
+import { KILNWATCH_CONVERSATIONAL_TRANSCRIPT } from "../src/lib/hearthline-fixtures";
+import { persistedRecords, resetMemoryRepository } from "../src/lib/memory-repository";
 import { ingest, runExtraction } from "../src/lib/pipeline";
 import { SAMPLE_TRANSCRIPT } from "../src/lib/sample";
 
@@ -89,6 +90,27 @@ test("rerun keeps accepted units and does not publish duplicates", async () => {
   const accepted = transcriptUnits.filter((unit) => unit.reviewState === "accepted");
   assert.equal(accepted.length, 1);
   assert.equal(transcriptUnits.filter((unit) => unit.title === decision.title).length, 1);
+});
+
+test("conversational Kilnwatch ingest stores Proposed units without the raw dialogue", async () => {
+  const { repo, reviewer } = await setup();
+  const result = await ingest(repo, reviewer, {
+    title: "Kilnwatch firing-curve standup",
+    projectId: FIXTURES.rolloutProject,
+    sourceExternalId: "meeting-conversational-1",
+    content: KILNWATCH_CONVERSATIONAL_TRANSCRIPT,
+  });
+  assert.equal(result.status, 202);
+  await runExtraction(repo, result.enqueueJobId!);
+  const proposed = await repo.listUnits(reviewer, "proposed");
+  assert.ok(proposed.length >= 8);
+  assert.equal(proposed.every((unit) => unit.reviewState === "proposed"), true);
+  const stored = persistedRecords(repo);
+  const unitBlob = JSON.stringify(stored.units);
+  assert.equal(unitBlob.includes("canary-conversational-4419"), false);
+  assert.equal(unitBlob.includes("How was your weekend"), false);
+  assert.equal(unitBlob.includes(KILNWATCH_CONVERSATIONAL_TRANSCRIPT), false);
+  assert.equal(stored.units.every((unit) => (unit.sourceExcerpt ?? "").includes("speaker=")), true);
 });
 
 test("empty transcripts are quarantined and unauthorized callers store nothing", async () => {

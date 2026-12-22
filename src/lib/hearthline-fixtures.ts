@@ -122,6 +122,41 @@ export const SAMPLE_MEETINGS = [
   },
 ] as const;
 
+export const KILNWATCH_CONVERSATIONAL_TITLE = "Kilnwatch firing-curve standup";
+
+/** Unlabeled Hearthline Instruments / Kilnwatch dialogue. Noise lines must not become units. */
+export const KILNWATCH_CONVERSATIONAL_TRANSCRIPT = `[00:00:04] Mira Chen (Calibration owner): Good morning. Can you hear me?
+[00:00:11] Jonah Hale (Catalog editor): Yeah, sounds good. How was your weekend?
+[00:00:18] Mira Chen (Calibration owner): Fine, thanks. We decided to keep firing recordings out of the Kilnwatch teaching release.
+[00:00:31] Jonah Hale (Catalog editor): Agreed — we'll standardize on the curve sheet as the Kilnwatch record.
+[00:00:40] Priya Shah (Studio lead): I'll publish the bench checklist before the teaching day.
+[00:00:48] Mira Chen (Calibration owner): Can you note the Studio Portal handoff on the release card?
+[00:00:55] Jonah Hale (Catalog editor): The teaching release must support offline reading of the firing curve table.
+[00:01:04] Priya Shah (Studio lead): Promotions never stack with partner discounts on Hearthline quotes.
+[00:01:12] Mira Chen (Calibration owner): A reservation hold must not exceed fifteen minutes.
+[00:01:20] Jonah Hale (Catalog editor): Does the studio sheet name the peak temperature?
+[00:01:28] Priya Shah (Studio lead): We still need to figure out who owns partner key rotation.
+[00:01:36] Mira Chen (Calibration owner): We're blocked on the kiln ledger export until the schema lands.
+[00:01:44] Jonah Hale (Catalog editor): Maybe we could try a darker glaze. I think it might look nicer.
+[00:01:52] Priya Shah (Studio lead): canary-conversational-4419 the kiln hummed and nobody made a claim.`;
+
+export const KILNWATCH_MIXED_TRANSCRIPT = `Decision: Keep the curve id as the Kilnwatch record
+Owner: Catalog editor
+Dependencies: none
+Systems: Kiln Ledger
+Acceptance: The teaching release names the curve id
+Due: 2026-12-01
+Approval: required
+Details: The labeled block stays the source of this decision.
+
+[00:02:10] Mira Chen (Calibration owner): We decided to keep the curve id as the Kilnwatch record.
+[00:02:18] Priya Shah (Studio lead): I'll file the Monday sensor notes on Sensor firmware review.
+[00:02:26] Jonah Hale (Catalog editor): Sounds good.`;
+
+export const KILNWATCH_PLAIN_SPEAKER_TRANSCRIPT = `Catalog editor: Let's go with the firing curve table as the source of record.
+Calibration owner: The next step is to publish the bench checklist by 2026-12-04.
+Studio lead: The architecture is a disconnected glaze notebook beside Kiln Ledger.`;
+
 export function itemsForMeeting(title: string): SampleItem[] {
   return SAMPLE_ITEMS.filter((item) => item.meeting === title);
 }
