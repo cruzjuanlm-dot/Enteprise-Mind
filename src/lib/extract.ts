@@ -2,6 +2,7 @@ import { createGateway, generateText, Output } from "ai";
 import { z } from "zod";
 import type { DraftUnit, FieldPresence, UnitType } from "./domain";
 import { UNIT_TYPES } from "./domain";
+import { extractConversationalUnits } from "./extract-conversation";
 import { renderKnowledgeUnit } from "./durable-catalog";
 import type { UnitDomain } from "./frontmatter";
 import { describeKnowledgeUnitInstructions } from "./knowledge/instructions";
@@ -43,19 +44,38 @@ type Block = {
 };
 
 export function extractDeterministic(text: string): DraftUnit[] {
+  const { units: labeled, consumed } = extractLabeledBlocks(text);
+  const conversational = extractConversationalUnits(text, consumed, labeled);
+  const merged = [...labeled];
+  for (const unit of conversational) {
+    if (merged.length >= MAX_UNITS) break;
+    merged.push(unit);
+  }
+  return merged;
+}
+
+function extractLabeledBlocks(text: string): { units: DraftUnit[]; consumed: Set<number> } {
   const blocks: Block[] = [];
+  const consumed = new Set<number>();
   let current: Block | null = null;
+  let currentLines: number[] = [];
   const flush = () => {
-    if (current) blocks.push(current);
+    if (current) {
+      blocks.push(current);
+      for (const index of currentLines) consumed.add(index);
+    }
     current = null;
+    currentLines = [];
   };
 
-  for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
+  const lines = text.split(/\r?\n/);
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]?.trim() ?? "";
     const header = line.match(HEADER);
     if (header) {
       flush();
       current = { kind: header[2].toLowerCase(), title: header[3].trim(), fields: {}, raw: [line] };
+      currentLines = [index];
       continue;
     }
     if (!current || !line) {
@@ -63,13 +83,17 @@ export function extractDeterministic(text: string): DraftUnit[] {
       continue;
     }
     current.raw.push(line);
+    currentLines.push(index);
     const field = line.match(FIELD);
     if (!field) continue;
     current.fields[canonicalField(field[1])] = field[2].trim();
   }
   flush();
 
-  return blocks.slice(0, MAX_UNITS).map(toDraft).filter((unit) => unit.title.length > 0);
+  return {
+    units: blocks.slice(0, MAX_UNITS).map(toDraft).filter((unit) => unit.title.length > 0),
+    consumed,
+  };
 }
 
 /** Extraction never ratifies a unit. A DES unit stays Proposed even if a model asks for Confirmed. */
